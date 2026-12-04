@@ -32,12 +32,16 @@ public class TimeRewindItem extends Item {
             return InteractionResultHolder.success(stack);
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            if (TimeRewindManager.rewind(serverPlayer)) {
+            TimeRewindManager.Result result = TimeRewindManager.rewind(serverPlayer, stack);
+            if (result == TimeRewindManager.Result.SUCCESS) {
                 serverPlayer.getCooldowns().addCooldown(this, Config.cooldownSeconds * 20);
                 return InteractionResultHolder.success(stack);
             }
+            String messageKey = result == TimeRewindManager.Result.NOT_CHARGED
+                    ? "item.examplemod.time_rewind.not_ready"
+                    : "item.examplemod.time_rewind.no_history";
             serverPlayer.displayClientMessage(
-                    Component.translatable("item.examplemod.time_rewind.not_ready").withStyle(ChatFormatting.RED),
+                    Component.translatable(messageKey).withStyle(ChatFormatting.RED),
                     true);
         }
         return InteractionResultHolder.fail(stack);
@@ -46,6 +50,13 @@ public class TimeRewindItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.usage").withStyle(ChatFormatting.GRAY));
+        int stored = TimeRewindManager.getStored(stack);
+        Component charge = stored >= TimeRewindManager.CHARGE_TICKS
+                ? Component.translatable("item.examplemod.time_rewind.charged")
+                : Component.translatable("item.examplemod.time_rewind.charge",
+                        String.format("%.1f", 5.0F * stored / TimeRewindManager.CHARGE_TICKS),
+                        "5.0");
+        tooltip.add(charge.copy().withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.lore")
                 .withStyle(ChatFormatting.DARK_GRAY));
     }

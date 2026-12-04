@@ -1,6 +1,9 @@
 {
   "item.examplemod.time_rewind": "Time Hourglass (Broken)",
   "item.examplemod.time_rewind.tooltip.usage": "Absorbs the holder's time while carried; usable once 5 seconds are stored",
+  "item.examplemod.time_rewind.charge": "Stored time: %s / %s s",
+  "item.examplemod.time_rewind.charged": "Fully charged - ready to use",
   "item.examplemod.time_rewind.tooltip.lore": "Its divine power is lost. It can rewind only 5 seconds and has a 60-second cooldown",
-  "item.examplemod.time_rewind.not_ready": "Time not fully charged (5 seconds)"
+  "item.examplemod.time_rewind.not_ready": "Time not fully charged (5 seconds)",
+  "item.examplemod.time_rewind.no_history": "Not enough world history recorded"
 }

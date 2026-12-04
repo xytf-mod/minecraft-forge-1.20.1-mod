@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -56,6 +57,11 @@ public final class TimeRewindManager {
     /** 使用冷却由服务端配置 cooldownSeconds 决定（默认 60 秒）。 */
 
     private static final Map<UUID, Deque<Snapshot>> HISTORIES = new HashMap<>();
+    /** 时间沙漏充满所需的记录时长（tick），与回溯窗口一致。 */
+    public static final int CHARGE_TICKS = SNAPSHOT_COUNT * RECORD_INTERVAL_TICKS;
+    /** 物品 NBT 中已储存时间的键名。 */
+    public static final String CHARGE_TAG = "StoredTime";
+
     private static final MutableBlockPos CURSOR = new MutableBlockPos();
     private static int tickCounter;
 
@@ -72,6 +78,48 @@ public final class TimeRewindManager {
                 continue;
             }
             record(player);
+            chargeCharms(player);
+        }
+    }
+
+    /**
+     * 物品栏内所有沙漏随记录一起充能，每个记录周期增加一个快照的时长。
+     */
+    private static void chargeCharms(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (isCharm(stack)) {
+                addStored(stack, RECORD_INTERVAL_TICKS);
+            }
+        }
+    }
+
+    /** 读取物品中已储存的时间（tick）。 */
+    public static int getStored(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null) {
+            return 0;
+        }
+        return Math.max(0, Math.min(tag.getInt(CHARGE_TAG), CHARGE_TICKS));
+    }
+
+    private static void addStored(ItemStack stack, int ticks) {
+        int stored = getStored(stack);
+        if (stored >= CHARGE_TICKS) {
+            return;
+        }
+        stack.getOrCreateTag().putInt(CHARGE_TAG, Math.min(CHARGE_TICKS, stored + ticks));
+    }
+
+    /** 使用后清空物品栏内沙漏的充能，需要重新吸收 5 秒。 */
+    private static void resetCharge(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (isCharm(stack)) {
+                stack.getOrCreateTag().putInt(CHARGE_TAG, 0);
+            }
         }
     }
 
@@ -146,27 +194,39 @@ public final class TimeRewindManager {
                 PlayerState.of(player), List.copyOf(entities));
     }
 
-    public static boolean rewind(ServerPlayer player) {
+    /** 回溯结果，用于向玩家区分失败原因。 */
+    public enum Result {
+        SUCCESS,
+        NOT_CHARGED,
+        NO_HISTORY,
+        WRONG_DIMENSION
+    }
+
+    public static Result rewind(ServerPlayer player, ItemStack stack) {
+        if (getStored(stack) < CHARGE_TICKS) {
+            return Result.NOT_CHARGED;
+        }
         Deque<Snapshot> history = HISTORIES.get(player.getUUID());
         if (history == null || history.size() < SNAPSHOT_COUNT) {
-            return false;
+            return Result.NO_HISTORY;
         }
         Snapshot snapshot = history.peekFirst();
         ServerLevel level = player.serverLevel();
         if (!snapshot.dimension().equals(level.dimension())) {
-            return false;
+            return Result.WRONG_DIMENSION;
         }
 
         restoreBlocks(level, snapshot);
         restoreBlockEntities(level, snapshot);
         restoreEntities(level, snapshot);
         restorePlayer(player, snapshot.player());
+        resetCharge(player);
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.5F);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL,
                 player.getX(), player.getY() + 1.0D, player.getZ(), 80, 1.2D, 1.2D, 1.2D, 0.3D);
-        return true;
+        return Result.SUCCESS;
     }
 
     private static void restoreBlocks(ServerLevel level, Snapshot snapshot) {
