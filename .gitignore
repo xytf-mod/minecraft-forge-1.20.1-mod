@@ -22,5 +22,8 @@ eclipse
 run
 run-data
 
+# local test builds
+mod测试
+
 # Files from Forge MDK
 forge*changelog.txt
