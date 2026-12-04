@@ -6,8 +6,6 @@ import com.example.examplemod.block.ArtifactForgeBlockEntity;
 import com.example.examplemod.client.ArtifactForgeScreen;
 import com.example.examplemod.item.TimeRewindItem;
 import com.example.examplemod.menu.ArtifactForgeMenu;
-import com.example.examplemod.recipe.TierUpgradeRecipe;
-import com.example.examplemod.recipe.TimeSandUpgradeRecipe;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -19,8 +17,6 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -109,14 +105,6 @@ public class ExampleMod
             "artifact_forge", () -> IForgeMenuType.create(
                     (id, inventory, data) -> new ArtifactForgeMenu(id, inventory, data.readBlockPos())));
 
-    // 升级配方序列化器
-    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
-            DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, MODID);
-    public static final RegistryObject<RecipeSerializer<?>> TIME_SAND_UPGRADE_RECIPE = RECIPE_SERIALIZERS.register(
-            "time_sand_upgrade", () -> new SimpleCraftingRecipeSerializer<>(TimeSandUpgradeRecipe::new));
-    public static final RegistryObject<RecipeSerializer<?>> TIER_UPGRADE_RECIPE = RECIPE_SERIALIZERS.register(
-            "tier_upgrade", () -> new SimpleCraftingRecipeSerializer<>(TierUpgradeRecipe::new));
-
     // Creates a creative tab with the id "examplemod:example_tab" for the example item, that is placed after the combat tab
     public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
             .withTabsBefore(CreativeModeTabs.COMBAT)
@@ -143,8 +131,6 @@ public class ExampleMod
         ITEMS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
-        // 注册升级配方序列化器
-        RECIPE_SERIALIZERS.register(modEventBus);
         // 注册方块实体与菜单
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
