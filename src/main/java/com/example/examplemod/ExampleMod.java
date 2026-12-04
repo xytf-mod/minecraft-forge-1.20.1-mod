@@ -91,6 +91,8 @@ public class ExampleMod
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        // 服务端配置（冷却时间等），单人游戏位于 saves/<世界>/serverconfig/examplemod-server.toml
+        context.registerConfig(ModConfig.Type.SERVER, Config.SERVER_SPEC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event)

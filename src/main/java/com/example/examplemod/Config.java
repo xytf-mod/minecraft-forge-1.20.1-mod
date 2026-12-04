@@ -39,10 +39,20 @@ public class Config
 
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
+    // 服务端配置：时间沙漏（破损）的冷却时间，调试时可改小
+    private static final ForgeConfigSpec.Builder SERVER_BUILDER = new ForgeConfigSpec.Builder();
+
+    private static final ForgeConfigSpec.IntValue COOLDOWN_SECONDS = SERVER_BUILDER
+            .comment("Cooldown in seconds after using the Time Hourglass (Broken). Set to 8 for debugging.")
+            .defineInRange("cooldownSeconds", 60, 1, 3600);
+
+    static final ForgeConfigSpec SERVER_SPEC = SERVER_BUILDER.build();
+
     public static boolean logDirtBlock;
     public static int magicNumber;
     public static String magicNumberIntroduction;
     public static Set<Item> items;
+    public static int cooldownSeconds = 60;
 
     private static boolean validateItemName(final Object obj)
     {
@@ -52,13 +62,20 @@ public class Config
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event)
     {
-        logDirtBlock = LOG_DIRT_BLOCK.get();
-        magicNumber = MAGIC_NUMBER.get();
-        magicNumberIntroduction = MAGIC_NUMBER_INTRODUCTION.get();
+        if (event.getConfig().getSpec() == SPEC)
+        {
+            logDirtBlock = LOG_DIRT_BLOCK.get();
+            magicNumber = MAGIC_NUMBER.get();
+            magicNumberIntroduction = MAGIC_NUMBER_INTRODUCTION.get();
 
-        // convert the list of strings into a set of items
-        items = ITEM_STRINGS.get().stream()
-                .map(itemName -> ForgeRegistries.ITEMS.getValue(new ResourceLocation(itemName)))
-                .collect(Collectors.toSet());
+            // convert the list of strings into a set of items
+            items = ITEM_STRINGS.get().stream()
+                    .map(itemName -> ForgeRegistries.ITEMS.getValue(new ResourceLocation(itemName)))
+                    .collect(Collectors.toSet());
+        }
+        else if (event.getConfig().getSpec() == SERVER_SPEC)
+        {
+            cooldownSeconds = COOLDOWN_SECONDS.get();
+        }
     }
 }

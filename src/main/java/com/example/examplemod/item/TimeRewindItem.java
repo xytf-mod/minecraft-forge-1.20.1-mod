@@ -1,5 +1,6 @@
 package com.example.examplemod.item;
 
+import com.example.examplemod.Config;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -32,7 +33,7 @@ public class TimeRewindItem extends Item {
         }
         if (player instanceof ServerPlayer serverPlayer) {
             if (TimeRewindManager.rewind(serverPlayer)) {
-                serverPlayer.getCooldowns().addCooldown(this, TimeRewindManager.COOLDOWN_TICKS);
+                serverPlayer.getCooldowns().addCooldown(this, Config.cooldownSeconds * 20);
                 return InteractionResultHolder.success(stack);
             }
             serverPlayer.displayClientMessage(
