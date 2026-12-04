@@ -1,21 +1,16 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    " E ",
-    "ECE",
-    " A "
-  ],
-  "key": {
-    "E": {
-      "item": "minecraft:ender_pearl"
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "examplemod:time_sand"
     },
-    "C": {
-      "item": "minecraft:clock"
+    {
+      "item": "examplemod:artifact_shard"
     },
-    "A": {
-      "item": "minecraft:amethyst_shard"
+    {
+      "item": "examplemod:empty_hourglass"
     }
-  },
+  ],
   "result": {
     "item": "examplemod:time_rewind"
   }

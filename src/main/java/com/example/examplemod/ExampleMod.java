@@ -59,6 +59,14 @@ public class ExampleMod
     public static final RegistryObject<Item> TIME_REWIND = ITEMS.register("time_rewind",
             () -> new TimeRewindItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
+    // 合成材料：时之沙、神器碎片，以及未装沙的沙漏
+    public static final RegistryObject<Item> TIME_SAND = ITEMS.register("time_sand",
+            () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> ARTIFACT_SHARD = ITEMS.register("artifact_shard",
+            () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> EMPTY_HOURGLASS = ITEMS.register("empty_hourglass",
+            () -> new Item(new Item.Properties()));
+
     // Creates a creative tab with the id "examplemod:example_tab" for the example item, that is placed after the combat tab
     public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
             .withTabsBefore(CreativeModeTabs.COMBAT)
@@ -113,8 +121,15 @@ public class ExampleMod
     {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS)
             event.accept(EXAMPLE_BLOCK_ITEM);
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES)
+        // 材料放入原料标签页，空沙漏与成品放在工具与实用物品
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(TIME_SAND);
+            event.accept(ARTIFACT_SHARD);
+        }
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(TIME_REWIND);
+            event.accept(EMPTY_HOURGLASS);
+        }
     }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call

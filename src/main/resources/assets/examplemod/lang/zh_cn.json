@@ -1,4 +1,7 @@
 {
+  "item.examplemod.time_sand": "时之沙",
+  "item.examplemod.artifact_shard": "神器碎片",
+  "item.examplemod.empty_hourglass": "沙漏（没沙子）",
   "item.examplemod.time_rewind": "时间沙漏（破损）",
   "item.examplemod.time_rewind.tooltip.usage": "携带时持续吸收使用者的时间，累计 5 秒后方可使用",
   "item.examplemod.time_rewind.charge": "已储存时间：%s / %s 秒",

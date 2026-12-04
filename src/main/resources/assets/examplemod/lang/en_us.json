@@ -1,4 +1,7 @@
 {
+  "item.examplemod.time_sand": "Sand of Time",
+  "item.examplemod.artifact_shard": "Artifact Fragment",
+  "item.examplemod.empty_hourglass": "Hourglass (Empty)",
   "item.examplemod.time_rewind": "Time Hourglass (Broken)",
   "item.examplemod.time_rewind.tooltip.usage": "Absorbs the holder's time while carried; usable once 5 seconds are stored",
   "item.examplemod.time_rewind.charge": "Stored time: %s / %s s",
