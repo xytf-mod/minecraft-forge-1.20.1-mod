@@ -1,6 +1,5 @@
 package com.example.examplemod.item;
 
-import com.example.examplemod.Config;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -34,7 +33,7 @@ public class TimeRewindItem extends Item {
         if (player instanceof ServerPlayer serverPlayer) {
             TimeRewindManager.Result result = TimeRewindManager.rewind(serverPlayer, stack);
             if (result == TimeRewindManager.Result.SUCCESS) {
-                serverPlayer.getCooldowns().addCooldown(this, Config.cooldownSeconds * 20);
+                serverPlayer.getCooldowns().addCooldown(this, TimeRewindManager.cooldownTicks(stack));
                 return InteractionResultHolder.success(stack);
             }
             String messageKey = result == TimeRewindManager.Result.NOT_CHARGED
@@ -49,13 +48,22 @@ public class TimeRewindItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.usage").withStyle(ChatFormatting.GRAY));
+        int tier = TimeRewindManager.getTier(stack);
+        int capacity = TimeRewindManager.capacitySeconds(stack);
         int stored = TimeRewindManager.getStored(stack);
-        Component charge = stored >= TimeRewindManager.CHARGE_TICKS
+        int chargeMax = TimeRewindManager.chargeMax(stack);
+        float cooldown = TimeRewindManager.cooldownTicks(stack) / 20.0F;
+
+        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.usage").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.examplemod.time_rewind.tier", tier, capacity, capacity)
+                .withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cooldown",
+                String.format("%.1f", cooldown)).withStyle(ChatFormatting.DARK_GRAY));
+        Component charge = stored >= chargeMax
                 ? Component.translatable("item.examplemod.time_rewind.charged")
                 : Component.translatable("item.examplemod.time_rewind.charge",
-                        String.format("%.1f", 5.0F * stored / TimeRewindManager.CHARGE_TICKS),
-                        "5.0");
+                        String.format("%.1f", capacity * (float) stored / chargeMax),
+                        String.valueOf(capacity));
         tooltip.add(charge.copy().withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.lore")
                 .withStyle(ChatFormatting.DARK_GRAY));

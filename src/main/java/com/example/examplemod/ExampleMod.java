@@ -2,6 +2,8 @@ package com.example.examplemod;
 
 import com.mojang.logging.LogUtils;
 import com.example.examplemod.item.TimeRewindItem;
+import com.example.examplemod.recipe.TierUpgradeRecipe;
+import com.example.examplemod.recipe.TimeSandUpgradeRecipe;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
@@ -11,6 +13,8 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -66,6 +70,17 @@ public class ExampleMod
             () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> EMPTY_HOURGLASS = ITEMS.register("empty_hourglass",
             () -> new Item(new Item.Properties()));
+    // 时间碎片：用于提升沙漏位格
+    public static final RegistryObject<Item> TIME_SHARD = ITEMS.register("time_shard",
+            () -> new Item(new Item.Properties()));
+
+    // 升级配方序列化器
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, MODID);
+    public static final RegistryObject<RecipeSerializer<?>> TIME_SAND_UPGRADE_RECIPE = RECIPE_SERIALIZERS.register(
+            "time_sand_upgrade", () -> new SimpleCraftingRecipeSerializer<>(TimeSandUpgradeRecipe::new));
+    public static final RegistryObject<RecipeSerializer<?>> TIER_UPGRADE_RECIPE = RECIPE_SERIALIZERS.register(
+            "tier_upgrade", () -> new SimpleCraftingRecipeSerializer<>(TierUpgradeRecipe::new));
 
     // Creates a creative tab with the id "examplemod:example_tab" for the example item, that is placed after the combat tab
     public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
@@ -88,6 +103,8 @@ public class ExampleMod
         ITEMS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
+        // 注册升级配方序列化器
+        RECIPE_SERIALIZERS.register(modEventBus);
 
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
@@ -125,6 +142,7 @@ public class ExampleMod
         if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(TIME_SAND);
             event.accept(ARTIFACT_SHARD);
+            event.accept(TIME_SHARD);
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(TIME_REWIND);

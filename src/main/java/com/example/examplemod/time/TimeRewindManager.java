@@ -1,5 +1,6 @@
 package com.example.examplemod.time;
 
+import com.example.examplemod.Config;
 import com.example.examplemod.ExampleMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,22 +52,67 @@ public final class TimeRewindManager {
 
     /** 每 5 tick（0.25 秒）采样一次。 */
     public static final int RECORD_INTERVAL_TICKS = 5;
-    /** 保留 21 个采样点，最老的一个正好是 100 tick（5 秒）前。 */
-    public static final int SNAPSHOT_COUNT = 21;
+    /** 基础储存/回溯时长（秒），一级沙漏可回溯 5 秒。 */
+    public static final int BASE_SECONDS = 5;
+    /** 每提升一阶位格，储存上限增加 10 秒。 */
+    public static final int SECONDS_PER_TIER = 10;
+    /** 位格上限：九阶。 */
+    public static final int MAX_TIER = 9;
     /** 以玩家为中心的还原半径（方块）。 */
     public static final int RADIUS = 16;
-    /** 使用冷却由服务端配置 cooldownSeconds 决定（默认 60 秒）。 */
 
     private static final Map<UUID, Deque<Snapshot>> HISTORIES = new HashMap<>();
-    /** 时间沙漏充满所需的记录时长（tick），与回溯窗口一致。 */
-    public static final int CHARGE_TICKS = SNAPSHOT_COUNT * RECORD_INTERVAL_TICKS;
-    /** 物品 NBT 中已储存时间的键名。 */
+
+    /** 物品 NBT：已储存时间（tick）。 */
     public static final String CHARGE_TAG = "StoredTime";
+    /** 物品 NBT：位格等级（1–9）。 */
+    public static final String TIER_TAG = "Tier";
+    /** 物品 NBT：时之沙升级次数（每次 +1 秒储存与回溯）。 */
+    public static final String UPGRADES_TAG = "Upgrades";
 
     private static final MutableBlockPos CURSOR = new MutableBlockPos();
     private static int tickCounter;
 
     private TimeRewindManager() {
+    }
+
+    /** 位格等级，默认一阶。 */
+    public static int getTier(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        int tier = tag == null ? 1 : tag.getInt(TIER_TAG);
+        return tier < 1 ? 1 : Math.min(tier, MAX_TIER);
+    }
+
+    /** 当前位格允许的最多时之沙升级次数：储存上限 10 × 阶数，减去基础 5 秒。 */
+    public static int maxUpgrades(int tier) {
+        return SECONDS_PER_TIER * tier - BASE_SECONDS;
+    }
+
+    /** 时之沙升级次数（受位格上限约束）。 */
+    public static int getUpgrades(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        int upgrades = tag == null ? 0 : tag.getInt(UPGRADES_TAG);
+        return Math.max(0, Math.min(upgrades, maxUpgrades(getTier(stack))));
+    }
+
+    /** 当前储存上限与回溯时长（秒）。 */
+    public static int capacitySeconds(ItemStack stack) {
+        return BASE_SECONDS + getUpgrades(stack);
+    }
+
+    /** 充满所需的采样 tick：容量 × 20，再加一个采样间隔，保证最老快照正好达到回溯深度。 */
+    public static int chargeMax(ItemStack stack) {
+        return capacitySeconds(stack) * 20 + RECORD_INTERVAL_TICKS;
+    }
+
+    /** 回溯到容量秒数之前所需的快照数量。 */
+    public static int requiredSnapshots(ItemStack stack) {
+        return capacitySeconds(stack) * 20 / RECORD_INTERVAL_TICKS + 1;
+    }
+
+    /** 冷却 tick：基础冷却 − 0.1 秒 × 升级次数。 */
+    public static int cooldownTicks(ItemStack stack) {
+        return Math.max(0, Config.cooldownSeconds * 20 - getUpgrades(stack) * 2);
     }
 
     public static void handleServerTick(MinecraftServer server) {
@@ -101,15 +148,16 @@ public final class TimeRewindManager {
         if (tag == null) {
             return 0;
         }
-        return Math.max(0, Math.min(tag.getInt(CHARGE_TAG), CHARGE_TICKS));
+        return Math.max(0, Math.min(tag.getInt(CHARGE_TAG), chargeMax(stack)));
     }
 
     private static void addStored(ItemStack stack, int ticks) {
+        int max = chargeMax(stack);
         int stored = getStored(stack);
-        if (stored >= CHARGE_TICKS) {
+        if (stored >= max) {
             return;
         }
-        stack.getOrCreateTag().putInt(CHARGE_TAG, Math.min(CHARGE_TICKS, stored + ticks));
+        stack.getOrCreateTag().putInt(CHARGE_TAG, Math.min(max, stored + ticks));
     }
 
     /** 使用后清空物品栏内沙漏的充能，需要重新吸收 5 秒。 */
@@ -148,9 +196,23 @@ public final class TimeRewindManager {
             history.clear();
         }
         history.addLast(capture(player, level));
-        while (history.size() > SNAPSHOT_COUNT) {
+        int limit = snapshotLimit(player);
+        while (history.size() > limit) {
             history.removeFirst();
         }
+    }
+
+    /** 按物品栏内沙漏的最大储存上限，决定需要保留多少份快照。 */
+    private static int snapshotLimit(ServerPlayer player) {
+        int capacity = BASE_SECONDS;
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (isCharm(stack)) {
+                capacity = Math.max(capacity, capacitySeconds(stack));
+            }
+        }
+        return capacity * 20 / RECORD_INTERVAL_TICKS + 1;
     }
 
     private static Snapshot capture(ServerPlayer player, ServerLevel level) {
@@ -203,14 +265,18 @@ public final class TimeRewindManager {
     }
 
     public static Result rewind(ServerPlayer player, ItemStack stack) {
-        if (getStored(stack) < CHARGE_TICKS) {
+        if (getStored(stack) < chargeMax(stack)) {
             return Result.NOT_CHARGED;
         }
         Deque<Snapshot> history = HISTORIES.get(player.getUUID());
-        if (history == null || history.size() < SNAPSHOT_COUNT) {
+        int needed = requiredSnapshots(stack);
+        if (history == null || history.size() < needed) {
             return Result.NO_HISTORY;
         }
-        Snapshot snapshot = history.peekFirst();
+        Snapshot snapshot = snapshotAgo(history, needed);
+        if (snapshot == null) {
+            return Result.NO_HISTORY;
+        }
         ServerLevel level = player.serverLevel();
         if (!snapshot.dimension().equals(level.dimension())) {
             return Result.WRONG_DIMENSION;
@@ -221,12 +287,24 @@ public final class TimeRewindManager {
         restoreEntities(level, snapshot);
         restorePlayer(player, snapshot.player());
         resetCharge(player);
+        // 回溯后的世界与旧记录不再连续，清空历史，重新累积
+        HISTORIES.remove(player.getUUID());
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.5F);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL,
                 player.getX(), player.getY() + 1.0D, player.getZ(), 80, 1.2D, 1.2D, 1.2D, 0.3D);
         return Result.SUCCESS;
+    }
+
+    /** 取距最新快照 count 个采样间隔的那份（count 为 1 时即最新）。 */
+    private static Snapshot snapshotAgo(Deque<Snapshot> history, int count) {
+        Iterator<Snapshot> iterator = history.descendingIterator();
+        Snapshot result = null;
+        for (int i = 0; i < count && iterator.hasNext(); i++) {
+            result = iterator.next();
+        }
+        return result;
     }
 
     private static void restoreBlocks(ServerLevel level, Snapshot snapshot) {
@@ -354,13 +432,12 @@ public final class TimeRewindManager {
      * 仅清理该生物快照位置 8 格内、快照中不存在的新实体。
      */
     private static void removeNewDrops(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
-        int windowTicks = SNAPSHOT_COUNT * RECORD_INTERVAL_TICKS;
         AABB area = new AABB(state.x() - 8.0D, state.y() - 8.0D, state.z() - 8.0D,
                 state.x() + 8.0D, state.y() + 8.0D, state.z() + 8.0D);
         List<Entity> newLoot = new ArrayList<>();
         for (Entity entity : level.getEntities((Entity) null, area,
                 target -> target instanceof ItemEntity || target instanceof ExperienceOrb)) {
-            if (entity.tickCount <= windowTicks && !snapshotIds.contains(entity.getUUID())) {
+            if (!snapshotIds.contains(entity.getUUID())) {
                 newLoot.add(entity);
             }
         }
