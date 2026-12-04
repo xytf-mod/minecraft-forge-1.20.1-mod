@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.example.examplemod.block.ArtifactForgeBlock;
 import com.example.examplemod.block.ArtifactForgeBlockEntity;
 import com.example.examplemod.client.ArtifactForgeScreen;
+import com.example.examplemod.item.MaterialItem;
 import com.example.examplemod.item.TimeRewindItem;
 import com.example.examplemod.menu.ArtifactForgeMenu;
 import com.example.examplemod.time.TimeRewindManager;
@@ -75,14 +76,14 @@ public class ExampleMod
 
     // 合成材料：时之沙、神器碎片，以及未装沙的沙漏
     public static final RegistryObject<Item> TIME_SAND = ITEMS.register("time_sand",
-            () -> new Item(new Item.Properties()));
+            () -> new MaterialItem(new Item.Properties(), "item.examplemod.time_sand.lore"));
     public static final RegistryObject<Item> ARTIFACT_SHARD = ITEMS.register("artifact_shard",
-            () -> new Item(new Item.Properties()));
+            () -> new MaterialItem(new Item.Properties(), "item.examplemod.artifact_shard.lore"));
     public static final RegistryObject<Item> EMPTY_HOURGLASS = ITEMS.register("empty_hourglass",
             () -> new Item(new Item.Properties()));
     // 时间碎片：用于提升沙漏位格
     public static final RegistryObject<Item> TIME_SHARD = ITEMS.register("time_shard",
-            () -> new Item(new Item.Properties()));
+            () -> new MaterialItem(new Item.Properties(), "item.examplemod.time_shard.lore"));
 
     // 神器锻造台：初级 / 中级 / 高级三个方块，共用方块实体与界面
     public static final RegistryObject<Block> ARTIFACT_FORGE_BASIC = BLOCKS.register("artifact_forge_basic",

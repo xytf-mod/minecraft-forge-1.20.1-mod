@@ -3,6 +3,8 @@ package com.example.examplemod.menu;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.block.ArtifactForgeBlockEntity;
 import com.example.examplemod.time.TimeRewindManager;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.Container;
@@ -62,20 +64,87 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         return forge instanceof ArtifactForgeBlockEntity forgeEntity ? forgeEntity.getForgeLevel() : 1;
     }
 
-    /** 界面状态：0 未放神器、1 需要更高级锻造台、2 材料不足、3 可锻造。 */
-    public int getForgeStatus() {
+    /** 状态栏简短文本：仅显示四种主要状态，详细原因放在产物槽悬浮提示里。 */
+    public Component getShortStatus() {
         ItemStack base = forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT);
         if (base.isEmpty()) {
-            return 0;
+            return Component.translatable("gui.examplemod.forge.no_artifact").withStyle(ChatFormatting.GRAY);
         }
         if (!forge.getItem(ArtifactForgeBlockEntity.RESULT_SLOT).isEmpty()) {
-            return 3;
+            return Component.translatable("gui.examplemod.forge.ready").withStyle(ChatFormatting.GREEN);
         }
         if (base.is(ExampleMod.TIME_REWIND.get())
                 && TimeRewindManager.getQuality(base) >= getForgeLevel()) {
-            return 1;
+            return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
         }
-        return 2;
+        return Component.translatable("gui.examplemod.forge.materials").withStyle(ChatFormatting.GRAY);
+    }
+
+    /** 悬浮提示用的详细说明，指出当前缺少什么材料。 */
+    public Component getStatusMessage() {
+        ItemStack base = forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT);
+        if (base.isEmpty()) {
+            return Component.translatable("gui.examplemod.forge.no_artifact").withStyle(ChatFormatting.GRAY);
+        }
+        if (!forge.getItem(ArtifactForgeBlockEntity.RESULT_SLOT).isEmpty()) {
+            return Component.translatable("gui.examplemod.forge.ready").withStyle(ChatFormatting.GREEN);
+        }
+        ItemStack[] materials = {forge.getItem(ArtifactForgeBlockEntity.MATERIAL_SLOT_START),
+                forge.getItem(ArtifactForgeBlockEntity.MATERIAL_SLOT_START + 1),
+                forge.getItem(ArtifactForgeBlockEntity.MATERIAL_SLOT_START + 2)};
+        int sand = count(materials, ExampleMod.TIME_SAND.get());
+        int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
+        int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
+        int kinds = (sand > 0 ? 1 : 0) + (shards > 0 ? 1 : 0) + (timeShards > 0 ? 1 : 0);
+
+        if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
+            return Component.translatable("gui.examplemod.forge.base_recipe").withStyle(ChatFormatting.GRAY);
+        }
+        if (!base.is(ExampleMod.TIME_REWIND.get())) {
+            return Component.translatable("gui.examplemod.forge.invalid").withStyle(ChatFormatting.RED);
+        }
+        int level = getForgeLevel();
+        int quality = TimeRewindManager.getQuality(base);
+        if (quality >= level) {
+            return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
+        }
+        if (kinds > 1) {
+            return Component.translatable("gui.examplemod.forge.mixed").withStyle(ChatFormatting.GRAY);
+        }
+        if (timeShards > 0) {
+            int tier = TimeRewindManager.getTier(base);
+            if (tier >= TimeRewindManager.MAX_TIER) {
+                return Component.translatable("gui.examplemod.forge.tier_max").withStyle(ChatFormatting.GRAY);
+            }
+            return Component.translatable("gui.examplemod.forge.need_shard", tier).withStyle(ChatFormatting.GRAY);
+        }
+        if (shards > 0) {
+            if (level == 2 && quality == 0) {
+                return Component.translatable("gui.examplemod.forge.need_quality_shard", 4).withStyle(ChatFormatting.GRAY);
+            }
+            if (level == 3 && quality == 1) {
+                return Component.translatable("gui.examplemod.forge.need_quality_shard", 8).withStyle(ChatFormatting.GRAY);
+            }
+            return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
+        }
+        if (sand > 0) {
+            int tier = TimeRewindManager.getTier(base);
+            if (TimeRewindManager.getUpgrades(base) >= TimeRewindManager.maxUpgrades(tier)) {
+                return Component.translatable("gui.examplemod.forge.sand_max").withStyle(ChatFormatting.GRAY);
+            }
+            return Component.translatable("gui.examplemod.forge.need_sand", 8).withStyle(ChatFormatting.GRAY);
+        }
+        return Component.translatable("gui.examplemod.forge.put_material").withStyle(ChatFormatting.GRAY);
+    }
+
+    private static int count(ItemStack[] stacks, net.minecraft.world.item.Item item) {
+        int amount = 0;
+        for (ItemStack stack : stacks) {
+            if (stack.is(item)) {
+                amount += stack.getCount();
+            }
+        }
+        return amount;
     }
 
     @Override
