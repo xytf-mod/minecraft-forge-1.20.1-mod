@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -220,8 +221,30 @@ public final class TimeRewindManager {
                 entity.discard();
             }
             if (state.nbt() != null) {
-                respawnLiving(level, state, snapshotIds);
+                respawnEntity(level, state, snapshotIds);
             }
+        }
+        removeNewLootInArea(level, snapshot, snapshotIds);
+    }
+
+    /**
+     * 清理回溯区域内、快照中不存在的掉落物与经验球（例如玩家在窗口内丢出的物品）。
+     * 玩家背包已随回溯还原，这些新生成的实体必须消失，否则会造成物品复制。
+     */
+    private static void removeNewLootInArea(ServerLevel level, Snapshot snapshot, Set<UUID> snapshotIds) {
+        BlockPos min = snapshot.min();
+        int side = snapshot.side();
+        AABB area = new AABB(min.getX(), min.getY(), min.getZ(),
+                min.getX() + side, min.getY() + side, min.getZ() + side);
+        List<Entity> newLoot = new ArrayList<>();
+        for (Entity entity : level.getEntities((Entity) null, area,
+                target -> target instanceof ItemEntity || target instanceof ExperienceOrb)) {
+            if (!snapshotIds.contains(entity.getUUID())) {
+                newLoot.add(entity);
+            }
+        }
+        for (Entity entity : newLoot) {
+            entity.discard();
         }
     }
 
@@ -232,9 +255,9 @@ public final class TimeRewindManager {
     }
 
     /**
-     * 用快照 NBT 重新生成生物，实现 5 秒内死亡/消失的生物复活。
+     * 用快照 NBT 重新生成实体：死亡/消失的生物复活，被拾取的掉落物重新落地。
      */
-    private static void respawnLiving(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
+    private static void respawnEntity(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
         CompoundTag tag = state.nbt().copy();
         tag.remove("DeathTime");
         tag.remove("HurtTime");
@@ -292,6 +315,10 @@ public final class TimeRewindManager {
         for (MobEffectInstance effect : state.effects()) {
             player.addEffect(new MobEffectInstance(effect));
         }
+        player.getInventory().clearContent();
+        player.getInventory().load(state.inventory());
+        player.getInventory().selected = Math.max(0, Math.min(8, state.selectedSlot()));
+        player.containerMenu.broadcastChanges();
     }
 
     public static void forget(UUID playerId) {
@@ -338,18 +365,20 @@ public final class TimeRewindManager {
 
     private record PlayerState(double x, double y, double z, float yRot, float xRot, float health,
                                float absorption, int food, float saturation, float exhaustion, int air,
-                               int fireTicks, double fallDistance, Vec3 motion, List<MobEffectInstance> effects) {
+                               int fireTicks, double fallDistance, Vec3 motion, List<MobEffectInstance> effects,
+                               ListTag inventory, int selectedSlot) {
 
         static PlayerState of(ServerPlayer player) {
             List<MobEffectInstance> effects = new ArrayList<>();
             for (MobEffectInstance effect : player.getActiveEffects()) {
                 effects.add(new MobEffectInstance(effect));
             }
+            ListTag inventory = player.getInventory().save(new ListTag());
             return new PlayerState(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
                     player.getHealth(), player.getAbsorptionAmount(), player.getFoodData().getFoodLevel(),
                     player.getFoodData().getSaturationLevel(), player.getFoodData().getExhaustionLevel(),
                     player.getAirSupply(), player.getRemainingFireTicks(), player.fallDistance,
-                    player.getDeltaMovement(), List.copyOf(effects));
+                    player.getDeltaMovement(), List.copyOf(effects), inventory, player.getInventory().selected);
         }
     }
 
@@ -359,7 +388,7 @@ public final class TimeRewindManager {
         static EntityState of(Entity entity) {
             float health = entity instanceof LivingEntity living ? living.getHealth() : 0.0F;
             CompoundTag nbt = null;
-            if (entity instanceof LivingEntity) {
+            if (entity instanceof LivingEntity || entity instanceof ItemEntity) {
                 CompoundTag tag = new CompoundTag();
                 entity.saveWithoutId(tag);
                 tag.putString("id", EntityType.getKey(entity.getType()).toString());
