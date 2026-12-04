@@ -6,26 +6,28 @@ import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 锻造台逻辑：0 号槽放神器/空沙漏，1 号槽放主材料，2 号槽放辅助材料，3 号槽为产物。
+ * 锻造台逻辑：左侧 0 号槽放神器/空沙漏，中间 1–3 号槽放材料，4 号槽为产物。
  */
 public class ArtifactForgeBlockEntity extends BlockEntity implements Container, MenuProvider {
 
-    public static final int INPUT_SLOTS = 3;
-    public static final int RESULT_SLOT = 3;
-    public static final int SIZE = 4;
+    public static final int ARTIFACT_SLOT = 0;
+    public static final int MATERIAL_SLOT_START = 1;
+    public static final int MATERIAL_SLOT_COUNT = 3;
+    public static final int RESULT_SLOT = 4;
+    public static final int SIZE = 5;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
 
@@ -42,9 +44,11 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         forge.recomputeResult();
     }
 
-    /** 依据三个输入槽刷新产物槽。 */
+    /** 依据神器槽与三个材料槽刷新产物槽。 */
     public void recomputeResult() {
-        ItemStack result = computeResult(getForgeLevel(), items.get(0), items.get(1), items.get(2));
+        ItemStack result = computeResult(getForgeLevel(), items.get(ARTIFACT_SLOT),
+                items.get(MATERIAL_SLOT_START), items.get(MATERIAL_SLOT_START + 1),
+                items.get(MATERIAL_SLOT_START + 2));
         if (!ItemStack.matches(result, items.get(RESULT_SLOT))) {
             items.set(RESULT_SLOT, result);
             setChanged();
@@ -53,17 +57,28 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
 
     /**
      * 锻造规则（forgeLevel 为锻造台等级，神器品质不能高于锻造台等级）：
-     * 1. 空沙漏 + 时之沙 + 神器碎片 → 时间沙漏（破损）
+     * 1. 空沙漏 + 时之沙 ×1 + 神器碎片 ×1 → 时间沙漏（破损）
      * 2. 中级台：破损沙漏 + 神器碎片 ×4 → 普通沙漏
      * 3. 高级台：普通沙漏 + 神器碎片 ×8 → 高阶沙漏
      * 4. 时间沙漏 + 时之沙 ×8 → 储存/回溯 +1 秒
      * 5. 时间沙漏 + 时间碎片 ×当前阶数 → 位格 +1
      */
-    public static ItemStack computeResult(int forgeLevel, ItemStack base, ItemStack main, ItemStack extra) {
-        if (base.is(ExampleMod.EMPTY_HOURGLASS.get())
-                && main.is(ExampleMod.TIME_SAND.get())
-                && extra.is(ExampleMod.ARTIFACT_SHARD.get())) {
-            return new ItemStack(ExampleMod.TIME_REWIND.get());
+    public static ItemStack computeResult(int forgeLevel, ItemStack base, ItemStack m1, ItemStack m2, ItemStack m3) {
+        ItemStack[] materials = {m1, m2, m3};
+        int sand = count(materials, ExampleMod.TIME_SAND.get());
+        int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
+        int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
+        int total = m1.getCount() + m2.getCount() + m3.getCount();
+        // 材料槽只接受这三种材料，混入其他物品则无法锻造
+        if (sand + shards + timeShards != total) {
+            return ItemStack.EMPTY;
+        }
+
+        if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
+            if (sand == 1 && shards == 1 && timeShards == 0) {
+                return new ItemStack(ExampleMod.TIME_REWIND.get());
+            }
+            return ItemStack.EMPTY;
         }
         if (!base.is(ExampleMod.TIME_REWIND.get())) {
             return ItemStack.EMPTY;
@@ -73,22 +88,20 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
             return ItemStack.EMPTY;
         }
         // 品质提升
-        if (forgeLevel == 2 && quality == 0 && main.isEmpty()
-                && extra.is(ExampleMod.ARTIFACT_SHARD.get()) && extra.getCount() >= 4) {
+        if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
             return result;
         }
-        if (forgeLevel == 3 && quality == 1 && main.isEmpty()
-                && extra.is(ExampleMod.ARTIFACT_SHARD.get()) && extra.getCount() >= 8) {
+        if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 2);
             return result;
         }
         int tier = TimeRewindManager.getTier(base);
-        if (extra.isEmpty() && main.is(ExampleMod.TIME_SAND.get()) && main.getCount() >= 8
+        if (sand >= 8 && shards == 0 && timeShards == 0
                 && TimeRewindManager.getUpgrades(base) < TimeRewindManager.maxUpgrades(tier)) {
             ItemStack result = base.copy();
             result.setCount(1);
@@ -96,8 +109,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
                     TimeRewindManager.getUpgrades(base) + 1);
             return result;
         }
-        if (extra.isEmpty() && main.is(ExampleMod.TIME_SHARD.get()) && main.getCount() >= tier
-                && tier < TimeRewindManager.MAX_TIER) {
+        if (timeShards >= tier && sand == 0 && shards == 0 && tier < TimeRewindManager.MAX_TIER) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, tier + 1);
@@ -106,34 +118,38 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         return ItemStack.EMPTY;
     }
 
-    /** 产物被取走时扣除材料。 */
+    /** 产物被取走时扣除神器与材料。 */
     public void onResultTaken() {
-        ItemStack base = items.get(0);
-        ItemStack main = items.get(1);
-        ItemStack extra = items.get(2);
-        if (base.is(ExampleMod.EMPTY_HOURGLASS.get())
-                && main.is(ExampleMod.TIME_SAND.get())
-                && extra.is(ExampleMod.ARTIFACT_SHARD.get())) {
-            base.shrink(1);
-            main.shrink(1);
-            extra.shrink(1);
+        ItemStack base = items.get(ARTIFACT_SLOT);
+        ItemStack[] materials = {items.get(MATERIAL_SLOT_START), items.get(MATERIAL_SLOT_START + 1),
+                items.get(MATERIAL_SLOT_START + 2)};
+        int sand = count(materials, ExampleMod.TIME_SAND.get());
+        int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
+        int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
+
+        if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
+            if (sand >= 1 && shards >= 1 && timeShards == 0) {
+                base.shrink(1);
+                consume(materials, ExampleMod.TIME_SAND.get(), 1);
+                consume(materials, ExampleMod.ARTIFACT_SHARD.get(), 1);
+            }
         } else if (base.is(ExampleMod.TIME_REWIND.get())) {
             int quality = TimeRewindManager.getQuality(base);
             int forgeLevel = getForgeLevel();
             if (quality < forgeLevel) {
-                if (forgeLevel == 2 && quality == 0 && main.isEmpty() && extra.is(ExampleMod.ARTIFACT_SHARD.get())) {
+                if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
                     base.shrink(1);
-                    extra.shrink(4);
-                } else if (forgeLevel == 3 && quality == 1 && main.isEmpty() && extra.is(ExampleMod.ARTIFACT_SHARD.get())) {
+                    consume(materials, ExampleMod.ARTIFACT_SHARD.get(), 4);
+                } else if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
                     base.shrink(1);
-                    extra.shrink(8);
-                } else if (main.is(ExampleMod.TIME_SAND.get()) && main.getCount() >= 8) {
+                    consume(materials, ExampleMod.ARTIFACT_SHARD.get(), 8);
+                } else if (sand >= 8 && shards == 0 && timeShards == 0) {
                     base.shrink(1);
-                    main.shrink(8);
-                } else if (main.is(ExampleMod.TIME_SHARD.get())) {
+                    consume(materials, ExampleMod.TIME_SAND.get(), 8);
+                } else if (timeShards >= TimeRewindManager.getTier(base) && sand == 0 && shards == 0) {
                     int tier = TimeRewindManager.getTier(base);
                     base.shrink(1);
-                    main.shrink(tier);
+                    consume(materials, ExampleMod.TIME_SHARD.get(), tier);
                 }
             }
         }
@@ -141,14 +157,40 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         setChanged();
     }
 
+    private static int count(ItemStack[] materials, Item item) {
+        int amount = 0;
+        for (ItemStack stack : materials) {
+            if (stack.is(item)) {
+                amount += stack.getCount();
+            }
+        }
+        return amount;
+    }
+
+    private static void consume(ItemStack[] materials, Item item, int amount) {
+        int remaining = amount;
+        for (ItemStack stack : materials) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (stack.is(item)) {
+                int taken = Math.min(remaining, stack.getCount());
+                stack.shrink(taken);
+                remaining -= taken;
+            }
+        }
+    }
+
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return switch (slot) {
-            case 0 -> stack.is(ExampleMod.TIME_REWIND.get()) || stack.is(ExampleMod.EMPTY_HOURGLASS.get());
-            case 1 -> stack.is(ExampleMod.TIME_SAND.get()) || stack.is(ExampleMod.TIME_SHARD.get());
-            case 2 -> stack.is(ExampleMod.ARTIFACT_SHARD.get());
-            default -> false;
-        };
+        if (slot == ARTIFACT_SLOT) {
+            return stack.is(ExampleMod.TIME_REWIND.get()) || stack.is(ExampleMod.EMPTY_HOURGLASS.get());
+        }
+        if (slot >= MATERIAL_SLOT_START && slot < MATERIAL_SLOT_START + MATERIAL_SLOT_COUNT) {
+            return stack.is(ExampleMod.TIME_SAND.get()) || stack.is(ExampleMod.TIME_SHARD.get())
+                    || stack.is(ExampleMod.ARTIFACT_SHARD.get());
+        }
+        return false;
     }
 
     @Override
@@ -176,7 +218,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         ItemStack result = ContainerHelper.removeItem(items, slot, amount);
         if (!result.isEmpty()) {
             setChanged();
-            if (slot < INPUT_SLOTS) {
+            if (slot < RESULT_SLOT) {
                 recomputeResult();
             }
         }
@@ -195,7 +237,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
             stack.setCount(getMaxStackSize());
         }
         setChanged();
-        if (slot < INPUT_SLOTS) {
+        if (slot < RESULT_SLOT) {
             recomputeResult();
         }
     }
@@ -227,7 +269,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
     }
 
     @Override
-    public Component getDisplayName() {
+    public net.minecraft.network.chat.Component getDisplayName() {
         return getBlockState().getBlock().getName();
     }
 

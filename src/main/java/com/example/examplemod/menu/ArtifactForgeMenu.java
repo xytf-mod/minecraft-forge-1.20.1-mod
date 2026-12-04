@@ -14,9 +14,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * 神器锻造台界面：3 个输入槽 + 1 个产物槽 + 玩家背包。
+ * 神器锻造台界面：左侧神器槽、中间三个材料槽、右侧产物槽，下方为玩家背包。
  */
 public class ArtifactForgeMenu extends AbstractContainerMenu {
+
+    private static final int FORGE_SLOT_COUNT = 5;
+    private static final int PLAYER_INV_START = FORGE_SLOT_COUNT;
 
     private final Container forge;
 
@@ -29,9 +32,13 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         BlockEntity blockEntity = playerInventory.player.level().getBlockEntity(pos);
         this.forge = blockEntity instanceof ArtifactForgeBlockEntity found ? found : new SimpleContainer(ArtifactForgeBlockEntity.SIZE);
 
-        addSlot(new Slot(forge, 0, 44, 18));
-        addSlot(new Slot(forge, 1, 44, 40));
-        addSlot(new Slot(forge, 2, 44, 62));
+        // 左侧：神器
+        addSlot(new Slot(forge, ArtifactForgeBlockEntity.ARTIFACT_SLOT, 26, 40));
+        // 中间：三个材料槽
+        for (int i = 0; i < ArtifactForgeBlockEntity.MATERIAL_SLOT_COUNT; i++) {
+            addSlot(new Slot(forge, ArtifactForgeBlockEntity.MATERIAL_SLOT_START + i, 62, 18 + i * 22));
+        }
+        // 右侧：产物
         addSlot(new ForgeResultSlot(forge, ArtifactForgeBlockEntity.RESULT_SLOT, 116, 40));
 
         for (int row = 0; row < 3; row++) {
@@ -55,16 +62,17 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         if (slot == null || !slot.hasItem()) {
             return ItemStack.EMPTY;
         }
+        // 产物槽不允许 Shift 快速取出，避免绕过材料扣除逻辑
         if (index == ArtifactForgeBlockEntity.RESULT_SLOT) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
         boolean moved;
-        if (index < ArtifactForgeBlockEntity.INPUT_SLOTS) {
-            moved = moveItemStackTo(stack, 4, 40, false);
+        if (index < FORGE_SLOT_COUNT) {
+            moved = moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_START + 36, false);
         } else {
-            moved = moveItemStackTo(stack, 0, ArtifactForgeBlockEntity.INPUT_SLOTS, false);
+            moved = moveItemStackTo(stack, 0, FORGE_SLOT_COUNT - 1, false);
         }
         if (!moved) {
             return ItemStack.EMPTY;
@@ -77,7 +85,7 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         return copy;
     }
 
-    /** 产物槽：不可放入，取走时消耗材料并刷新产物。 */
+    /** 产物槽：不可放入，取走时消耗神器与材料并刷新产物。 */
     private class ForgeResultSlot extends Slot {
 
         ForgeResultSlot(Container container, int slot, int x, int y) {
