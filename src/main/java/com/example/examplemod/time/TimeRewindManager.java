@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
@@ -143,7 +144,7 @@ public final class TimeRewindManager {
 
         restoreBlocks(level, snapshot);
         restoreBlockEntities(level, snapshot);
-        restoreEntities(level, player, snapshot);
+        restoreEntities(level, snapshot);
         restorePlayer(player, snapshot.player());
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -192,24 +193,55 @@ public final class TimeRewindManager {
         }
     }
 
-    private static void restoreEntities(ServerLevel level, ServerPlayer player, Snapshot snapshot) {
-        AABB area = player.getBoundingBox().inflate(RADIUS * 2.0D);
+    private static void restoreEntities(ServerLevel level, Snapshot snapshot) {
         Map<UUID, Entity> present = new HashMap<>();
-        for (Entity entity : level.getEntities(player, area, target -> true)) {
+        for (Entity entity : level.getAllEntities()) {
             present.put(entity.getUUID(), entity);
         }
         for (EntityState state : snapshot.entities()) {
             Entity entity = present.get(state.uuid());
-            if (entity == null) {
+            boolean dying = entity instanceof LivingEntity living && living.isDeadOrDying();
+            if (entity != null && !dying) {
+                moveEntity(entity, state);
+                if (entity instanceof LivingEntity living && state.health() > 0.0F) {
+                    living.setHealth(Math.min(state.health(), living.getMaxHealth()));
+                }
                 continue;
             }
-            entity.teleportTo(state.x(), state.y(), state.z());
-            entity.setYRot(state.yRot());
-            entity.setXRot(state.xRot());
-            if (entity instanceof LivingEntity living && state.health() > 0.0F) {
-                living.setHealth(Math.min(state.health(), living.getMaxHealth()));
+            if (entity != null) {
+                entity.discard();
+            }
+            if (state.nbt() != null) {
+                respawnLiving(level, state);
             }
         }
+    }
+
+    private static void moveEntity(Entity entity, EntityState state) {
+        entity.teleportTo(state.x(), state.y(), state.z());
+        entity.setYRot(state.yRot());
+        entity.setXRot(state.xRot());
+    }
+
+    /**
+     * 用快照 NBT 重新生成生物，实现 5 秒内死亡/消失的生物复活。
+     */
+    private static void respawnLiving(ServerLevel level, EntityState state) {
+        CompoundTag tag = state.nbt().copy();
+        tag.remove("DeathTime");
+        tag.remove("HurtTime");
+        Entity restored = EntityType.loadEntityRecursive(tag, level, entity -> {
+            entity.moveTo(state.x(), state.y(), state.z(), state.yRot(), state.xRot());
+            return entity;
+        });
+        if (restored == null) {
+            return;
+        }
+        restored.setUUID(state.uuid());
+        if (restored instanceof LivingEntity living && state.health() > 0.0F) {
+            living.setHealth(Math.min(state.health(), living.getMaxHealth()));
+        }
+        level.addFreshEntity(restored);
     }
 
     private static void restorePlayer(ServerPlayer player, PlayerState state) {
@@ -292,12 +324,20 @@ public final class TimeRewindManager {
         }
     }
 
-    private record EntityState(UUID uuid, double x, double y, double z, float yRot, float xRot, float health) {
+    private record EntityState(UUID uuid, double x, double y, double z, float yRot, float xRot,
+                               float health, CompoundTag nbt) {
 
         static EntityState of(Entity entity) {
             float health = entity instanceof LivingEntity living ? living.getHealth() : 0.0F;
+            CompoundTag nbt = null;
+            if (entity instanceof LivingEntity) {
+                CompoundTag tag = new CompoundTag();
+                entity.saveWithoutId(tag);
+                tag.putString("id", EntityType.getKey(entity.getType()).toString());
+                nbt = tag;
+            }
             return new EntityState(entity.getUUID(), entity.getX(), entity.getY(), entity.getZ(),
-                    entity.getYRot(), entity.getXRot(), health);
+                    entity.getYRot(), entity.getXRot(), health, nbt);
         }
     }
 }
