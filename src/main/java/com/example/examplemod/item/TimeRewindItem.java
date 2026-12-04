@@ -44,8 +44,8 @@ public class TimeRewindItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cooldown")
+        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.usage").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.lore")
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 }
