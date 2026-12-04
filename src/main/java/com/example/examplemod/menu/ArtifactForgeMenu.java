@@ -32,11 +32,11 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         BlockEntity blockEntity = playerInventory.player.level().getBlockEntity(pos);
         this.forge = blockEntity instanceof ArtifactForgeBlockEntity found ? found : new SimpleContainer(ArtifactForgeBlockEntity.SIZE);
 
-        // 左侧：神器
-        addSlot(new Slot(forge, ArtifactForgeBlockEntity.ARTIFACT_SLOT, 26, 40));
-        // 中间：三个材料槽
+        // 左侧：神器槽，只允许时间沙漏/空沙漏
+        addSlot(new ForgeSlot(forge, ArtifactForgeBlockEntity.ARTIFACT_SLOT, 26, 40, true));
+        // 中间：三个材料槽，只允许时之沙/时间碎片/神器碎片
         for (int i = 0; i < ArtifactForgeBlockEntity.MATERIAL_SLOT_COUNT; i++) {
-            addSlot(new Slot(forge, ArtifactForgeBlockEntity.MATERIAL_SLOT_START + i, 62, 18 + i * 22));
+            addSlot(new ForgeSlot(forge, ArtifactForgeBlockEntity.MATERIAL_SLOT_START + i, 62, 18 + i * 22, false));
         }
         // 右侧：产物
         addSlot(new ForgeResultSlot(forge, ArtifactForgeBlockEntity.RESULT_SLOT, 116, 40));
@@ -83,6 +83,26 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
             slot.setChanged();
         }
         return copy;
+    }
+
+    /** 锻造台输入槽：神器槽与材料槽各自只接受对应类型的物品。 */
+    private class ForgeSlot extends Slot {
+
+        private final boolean artifactSlot;
+
+        ForgeSlot(Container container, int slot, int x, int y, boolean artifactSlot) {
+            super(container, slot, x, y);
+            this.artifactSlot = artifactSlot;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            if (artifactSlot) {
+                return stack.is(ExampleMod.TIME_REWIND.get()) || stack.is(ExampleMod.EMPTY_HOURGLASS.get());
+            }
+            return stack.is(ExampleMod.TIME_SAND.get()) || stack.is(ExampleMod.TIME_SHARD.get())
+                    || stack.is(ExampleMod.ARTIFACT_SHARD.get());
+        }
     }
 
     /** 产物槽：不可放入，取走时消耗神器与材料并刷新产物。 */
