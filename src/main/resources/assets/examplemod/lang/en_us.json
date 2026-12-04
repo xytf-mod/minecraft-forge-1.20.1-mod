@@ -6,11 +6,11 @@
   "block.examplemod.artifact_forge": "Artifact Forge",
   "item.examplemod.time_rewind": "Time Hourglass (Broken)",
   "item.examplemod.time_rewind.tooltip.usage": "Absorbs the holder's time while carried; usable once fully charged",
-  "item.examplemod.time_rewind.tier": "Tier: %s  |  Capacity: %s s  |  Rewind: %s s",
+  "item.examplemod.time_rewind.tier": "Tier: %s  |  Capacity: %s s  |  Requires: %s s",
   "item.examplemod.time_rewind.tooltip.cooldown": "Cooldown: %s s",
-  "item.examplemod.time_rewind.charge": "Stored time: %s / %s s",
-  "item.examplemod.time_rewind.charged": "Fully charged - ready to use",
+  "item.examplemod.time_rewind.charge": "Stored: %s s (requires %s s)",
+  "item.examplemod.time_rewind.charged": "Stored %s s - can rewind %s s",
   "item.examplemod.time_rewind.tooltip.lore": "Its divine power is lost; it can now rewind only a brief moment",
-  "item.examplemod.time_rewind.not_ready": "Not fully charged",
+  "item.examplemod.time_rewind.not_ready": "Not enough time stored yet",
   "item.examplemod.time_rewind.no_history": "Not enough world history recorded"
 }

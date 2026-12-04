@@ -110,6 +110,21 @@ public final class TimeRewindManager {
         return capacitySeconds(stack) * 20 / RECORD_INTERVAL_TICKS + 1;
     }
 
+    /** 使用门槛（秒）：一阶 5 秒、二阶 10 秒、三阶及以上 15 秒。 */
+    public static int minimumSeconds(ItemStack stack) {
+        return Math.min(getTier(stack) * 5, 15);
+    }
+
+    /** 使用门槛（tick）。 */
+    public static int minimumTicks(ItemStack stack) {
+        return minimumSeconds(stack) * 20;
+    }
+
+    /** 当前储存时间对应的回溯秒数。 */
+    public static int rewindSeconds(ItemStack stack) {
+        return getStored(stack) / 20;
+    }
+
     /** 冷却 tick：基础冷却 − 0.1 秒 × 升级次数。 */
     public static int cooldownTicks(ItemStack stack) {
         return Math.max(0, Config.cooldownSeconds * 20 - getUpgrades(stack) * 2);
@@ -265,11 +280,13 @@ public final class TimeRewindManager {
     }
 
     public static Result rewind(ServerPlayer player, ItemStack stack) {
-        if (getStored(stack) < chargeMax(stack)) {
+        if (getStored(stack) < minimumTicks(stack)) {
             return Result.NOT_CHARGED;
         }
         Deque<Snapshot> history = HISTORIES.get(player.getUUID());
-        int needed = requiredSnapshots(stack);
+        // 回溯深度由当前储存时间决定
+        int depthSeconds = rewindSeconds(stack);
+        int needed = depthSeconds * 20 / RECORD_INTERVAL_TICKS + 1;
         if (history == null || history.size() < needed) {
             return Result.NO_HISTORY;
         }

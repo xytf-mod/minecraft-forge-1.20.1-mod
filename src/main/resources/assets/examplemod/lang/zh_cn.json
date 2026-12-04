@@ -6,11 +6,11 @@
   "block.examplemod.artifact_forge": "神器锻造台",
   "item.examplemod.time_rewind": "时间沙漏（破损）",
   "item.examplemod.time_rewind.tooltip.usage": "携带时持续吸收使用者的时间，充满后方可使用",
-  "item.examplemod.time_rewind.tier": "位格：%s 阶 ｜ 储存上限：%s 秒 ｜ 回溯：%s 秒",
+  "item.examplemod.time_rewind.tier": "位格：%s 阶 ｜ 储存上限：%s 秒 ｜ 使用门槛：%s 秒",
   "item.examplemod.time_rewind.tooltip.cooldown": "冷却时间：%s 秒",
-  "item.examplemod.time_rewind.charge": "已储存时间：%s / %s 秒",
-  "item.examplemod.time_rewind.charged": "时间已充满，可以使用",
+  "item.examplemod.time_rewind.charge": "已储存时间：%s 秒（需满 %s 秒）",
+  "item.examplemod.time_rewind.charged": "已储存 %s 秒，可回溯 %s 秒",
   "item.examplemod.time_rewind.tooltip.lore": "它似乎失去了神力，如今只能回溯短暂的时光",
-  "item.examplemod.time_rewind.not_ready": "时间尚未充满",
+  "item.examplemod.time_rewind.not_ready": "时间尚未达到使用门槛",
   "item.examplemod.time_rewind.no_history": "世界记录不足，无法回溯"
 }
