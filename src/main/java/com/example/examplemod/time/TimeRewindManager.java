@@ -4,6 +4,7 @@ import com.example.examplemod.ExampleMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +18,7 @@ import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -95,6 +97,7 @@ public final class TimeRewindManager {
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight() - 1;
         int index = 0;
+        List<BlockEntityState> blockEntities = new ArrayList<>();
         for (int dy = 0; dy < side; dy++) {
             int y = min.getY() + dy;
             for (int dz = 0; dz < side; dz++) {
@@ -102,7 +105,15 @@ public final class TimeRewindManager {
                     int id = -1;
                     if (y >= minY && y <= maxY) {
                         CURSOR.set(min.getX() + dx, y, min.getZ() + dz);
-                        id = Block.BLOCK_STATE_REGISTRY.getId(level.getBlockState(CURSOR));
+                        BlockState state = level.getBlockState(CURSOR);
+                        id = Block.BLOCK_STATE_REGISTRY.getId(state);
+                        if (state.hasBlockEntity()) {
+                            BlockEntity blockEntity = level.getBlockEntity(CURSOR);
+                            if (blockEntity != null) {
+                                blockEntities.add(new BlockEntityState(CURSOR.immutable(),
+                                        blockEntity.saveWithoutMetadata()));
+                            }
+                        }
                     }
                     states[index++] = id;
                 }
@@ -115,7 +126,8 @@ public final class TimeRewindManager {
             entities.add(EntityState.of(entity));
         }
 
-        return new Snapshot(level.dimension(), min, side, states, PlayerState.of(player), List.copyOf(entities));
+        return new Snapshot(level.dimension(), min, side, states, List.copyOf(blockEntities),
+                PlayerState.of(player), List.copyOf(entities));
     }
 
     public static boolean rewind(ServerPlayer player) {
@@ -130,6 +142,7 @@ public final class TimeRewindManager {
         }
 
         restoreBlocks(level, snapshot);
+        restoreBlockEntities(level, snapshot);
         restoreEntities(level, player, snapshot);
         restorePlayer(player, snapshot.player());
 
@@ -162,6 +175,20 @@ public final class TimeRewindManager {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * 方块本身由 {@link #restoreBlocks} 还原后，再把箱子、熔炉、告示牌等方块实体的内部数据写回。
+     */
+    private static void restoreBlockEntities(ServerLevel level, Snapshot snapshot) {
+        for (BlockEntityState state : snapshot.blockEntities()) {
+            BlockEntity blockEntity = level.getBlockEntity(state.pos());
+            if (blockEntity == null) {
+                continue;
+            }
+            blockEntity.load(state.tag().copy());
+            blockEntity.setChanged();
         }
     }
 
@@ -241,7 +268,11 @@ public final class TimeRewindManager {
     }
 
     private record Snapshot(ResourceKey<Level> dimension, BlockPos min, int side, int[] blockStates,
-                            PlayerState player, List<EntityState> entities) {
+                            List<BlockEntityState> blockEntities, PlayerState player,
+                            List<EntityState> entities) {
+    }
+
+    private record BlockEntityState(BlockPos pos, CompoundTag tag) {
     }
 
     private record PlayerState(double x, double y, double z, float yRot, float xRot, float health,
