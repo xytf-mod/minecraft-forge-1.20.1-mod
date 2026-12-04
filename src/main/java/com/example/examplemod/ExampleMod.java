@@ -1,6 +1,8 @@
 package com.example.examplemod;
 
 import com.mojang.logging.LogUtils;
+import com.example.examplemod.item.TimeRewindItem;
+import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.food.FoodProperties;
@@ -8,6 +10,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -52,6 +55,10 @@ public class ExampleMod
     public static final RegistryObject<Item> EXAMPLE_ITEM = ITEMS.register("example_item", () -> new Item(new Item.Properties().food(new FoodProperties.Builder()
             .alwaysEat().nutrition(1).saturationMod(2f).build())));
 
+    // 时间回溯道具：右键还原使用者及周围 16 格内方块、实体到 5 秒前
+    public static final RegistryObject<Item> TIME_REWIND = ITEMS.register("time_rewind",
+            () -> new TimeRewindItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
     // Creates a creative tab with the id "examplemod:example_tab" for the example item, that is placed after the combat tab
     public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
             .withTabsBefore(CreativeModeTabs.COMBAT)
@@ -76,6 +83,8 @@ public class ExampleMod
 
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
+        // Register the time rewind recorder (server tick / logout / server stop)
+        MinecraftForge.EVENT_BUS.register(TimeRewindManager.EventHandlers.class);
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
@@ -102,6 +111,8 @@ public class ExampleMod
     {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS)
             event.accept(EXAMPLE_BLOCK_ITEM);
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES)
+            event.accept(TIME_REWIND);
     }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call

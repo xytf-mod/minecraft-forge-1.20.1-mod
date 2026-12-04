@@ -1,0 +1,272 @@
+package com.example.examplemod.time;
+
+import com.example.examplemod.ExampleMod;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 记录持有“时间回溯”道具的玩家周围状态，并在使用时还原到 5 秒前。
+ */
+public final class TimeRewindManager {
+
+    /** 每 5 tick（0.25 秒）采样一次。 */
+    public static final int RECORD_INTERVAL_TICKS = 5;
+    /** 保留 21 个采样点，最老的一个正好是 100 tick（5 秒）前。 */
+    public static final int SNAPSHOT_COUNT = 21;
+    /** 以玩家为中心的还原半径（方块）。 */
+    public static final int RADIUS = 16;
+    /** 使用冷却：60 秒。 */
+    public static final int COOLDOWN_TICKS = 20 * 60;
+
+    private static final Map<UUID, Deque<Snapshot>> HISTORIES = new HashMap<>();
+    private static final MutableBlockPos CURSOR = new MutableBlockPos();
+    private static int tickCounter;
+
+    private TimeRewindManager() {
+    }
+
+    public static void handleServerTick(MinecraftServer server) {
+        if (++tickCounter % RECORD_INTERVAL_TICKS != 0) {
+            return;
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!isHoldingCharm(player)) {
+                HISTORIES.remove(player.getUUID());
+                continue;
+            }
+            record(player);
+        }
+    }
+
+    private static boolean isHoldingCharm(ServerPlayer player) {
+        return isCharm(player.getMainHandItem()) || isCharm(player.getOffhandItem());
+    }
+
+    private static boolean isCharm(ItemStack stack) {
+        return stack.is(ExampleMod.TIME_REWIND.get());
+    }
+
+    private static void record(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Deque<Snapshot> history = HISTORIES.computeIfAbsent(player.getUUID(), key -> new ArrayDeque<>());
+        if (!history.isEmpty() && !history.peekLast().dimension().equals(level.dimension())) {
+            history.clear();
+        }
+        history.addLast(capture(player, level));
+        while (history.size() > SNAPSHOT_COUNT) {
+            history.removeFirst();
+        }
+    }
+
+    private static Snapshot capture(ServerPlayer player, ServerLevel level) {
+        BlockPos center = player.blockPosition();
+        int side = RADIUS * 2 + 1;
+        int[] states = new int[side * side * side];
+        BlockPos min = center.offset(-RADIUS, -RADIUS, -RADIUS);
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight() - 1;
+        int index = 0;
+        for (int dy = 0; dy < side; dy++) {
+            int y = min.getY() + dy;
+            for (int dz = 0; dz < side; dz++) {
+                for (int dx = 0; dx < side; dx++) {
+                    int id = -1;
+                    if (y >= minY && y <= maxY) {
+                        CURSOR.set(min.getX() + dx, y, min.getZ() + dz);
+                        id = Block.BLOCK_STATE_REGISTRY.getId(level.getBlockState(CURSOR));
+                    }
+                    states[index++] = id;
+                }
+            }
+        }
+
+        AABB area = player.getBoundingBox().inflate(RADIUS);
+        List<EntityState> entities = new ArrayList<>();
+        for (Entity entity : level.getEntities(player, area, target -> target != player)) {
+            entities.add(EntityState.of(entity));
+        }
+
+        return new Snapshot(level.dimension(), min, side, states, PlayerState.of(player), List.copyOf(entities));
+    }
+
+    public static boolean rewind(ServerPlayer player) {
+        Deque<Snapshot> history = HISTORIES.get(player.getUUID());
+        if (history == null || history.size() < SNAPSHOT_COUNT) {
+            return false;
+        }
+        Snapshot snapshot = history.peekFirst();
+        ServerLevel level = player.serverLevel();
+        if (!snapshot.dimension().equals(level.dimension())) {
+            return false;
+        }
+
+        restoreBlocks(level, snapshot);
+        restoreEntities(level, player, snapshot);
+        restorePlayer(player, snapshot.player());
+
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.5F);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 80, 1.2D, 1.2D, 1.2D, 0.3D);
+        return true;
+    }
+
+    private static void restoreBlocks(ServerLevel level, Snapshot snapshot) {
+        int side = snapshot.side();
+        BlockPos min = snapshot.min();
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight() - 1;
+        int[] states = snapshot.blockStates();
+        int index = 0;
+        for (int dy = 0; dy < side; dy++) {
+            int y = min.getY() + dy;
+            for (int dz = 0; dz < side; dz++) {
+                for (int dx = 0; dx < side; dx++) {
+                    int id = states[index++];
+                    if (id < 0 || y < minY || y > maxY) {
+                        continue;
+                    }
+                    BlockState state = Block.stateById(id);
+                    CURSOR.set(min.getX() + dx, y, min.getZ() + dz);
+                    if (level.getBlockState(CURSOR) != state) {
+                        level.setBlock(CURSOR, state, 2);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void restoreEntities(ServerLevel level, ServerPlayer player, Snapshot snapshot) {
+        AABB area = player.getBoundingBox().inflate(RADIUS * 2.0D);
+        Map<UUID, Entity> present = new HashMap<>();
+        for (Entity entity : level.getEntities(player, area, target -> true)) {
+            present.put(entity.getUUID(), entity);
+        }
+        for (EntityState state : snapshot.entities()) {
+            Entity entity = present.get(state.uuid());
+            if (entity == null) {
+                continue;
+            }
+            entity.teleportTo(state.x(), state.y(), state.z());
+            entity.setYRot(state.yRot());
+            entity.setXRot(state.xRot());
+            if (entity instanceof LivingEntity living && state.health() > 0.0F) {
+                living.setHealth(Math.min(state.health(), living.getMaxHealth()));
+            }
+        }
+    }
+
+    private static void restorePlayer(ServerPlayer player, PlayerState state) {
+        player.teleportTo(state.x(), state.y(), state.z());
+        player.setYRot(state.yRot());
+        player.setXRot(state.xRot());
+        player.setYHeadRot(state.yRot());
+        player.setHealth(Math.min(state.health(), player.getMaxHealth()));
+        player.setAbsorptionAmount(state.absorption());
+        FoodData food = player.getFoodData();
+        food.setFoodLevel(state.food());
+        food.setSaturation(state.saturation());
+        food.setExhaustion(state.exhaustion());
+        player.setAirSupply(state.air());
+        player.setRemainingFireTicks(state.fireTicks());
+        player.fallDistance = (float) state.fallDistance();
+        player.setDeltaMovement(state.motion());
+        player.removeAllEffects();
+        for (MobEffectInstance effect : state.effects()) {
+            player.addEffect(new MobEffectInstance(effect));
+        }
+    }
+
+    public static void forget(UUID playerId) {
+        HISTORIES.remove(playerId);
+    }
+
+    public static void clearAll() {
+        HISTORIES.clear();
+    }
+
+    /**
+     * Forge 事件桥接：主类构造时通过 MinecraftForge.EVENT_BUS.register(EventHandlers.class) 注册。
+     */
+    public static final class EventHandlers {
+
+        private EventHandlers() {
+        }
+
+        @SubscribeEvent
+        public static void onServerTick(TickEvent.ServerTickEvent event) {
+            if (event.phase == TickEvent.Phase.END) {
+                handleServerTick(event.getServer());
+            }
+        }
+
+        @SubscribeEvent
+        public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+            forget(event.getEntity().getUUID());
+        }
+
+        @SubscribeEvent
+        public static void onServerStopped(ServerStoppedEvent event) {
+            clearAll();
+        }
+    }
+
+    private record Snapshot(ResourceKey<Level> dimension, BlockPos min, int side, int[] blockStates,
+                            PlayerState player, List<EntityState> entities) {
+    }
+
+    private record PlayerState(double x, double y, double z, float yRot, float xRot, float health,
+                               float absorption, int food, float saturation, float exhaustion, int air,
+                               int fireTicks, double fallDistance, Vec3 motion, List<MobEffectInstance> effects) {
+
+        static PlayerState of(ServerPlayer player) {
+            List<MobEffectInstance> effects = new ArrayList<>();
+            for (MobEffectInstance effect : player.getActiveEffects()) {
+                effects.add(new MobEffectInstance(effect));
+            }
+            return new PlayerState(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
+                    player.getHealth(), player.getAbsorptionAmount(), player.getFoodData().getFoodLevel(),
+                    player.getFoodData().getSaturationLevel(), player.getFoodData().getExhaustionLevel(),
+                    player.getAirSupply(), player.getRemainingFireTicks(), player.fallDistance,
+                    player.getDeltaMovement(), List.copyOf(effects));
+        }
+    }
+
+    private record EntityState(UUID uuid, double x, double y, double z, float yRot, float xRot, float health) {
+
+        static EntityState of(Entity entity) {
+            float health = entity instanceof LivingEntity living ? living.getHealth() : 0.0F;
+            return new EntityState(entity.getUUID(), entity.getX(), entity.getY(), entity.getZ(),
+                    entity.getYRot(), entity.getXRot(), health);
+        }
+    }
+}
