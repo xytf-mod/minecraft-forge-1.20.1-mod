@@ -3,6 +3,7 @@
   "item.examplemod.artifact_shard": "Artifact Fragment",
   "item.examplemod.empty_hourglass": "Hourglass (Empty)",
   "item.examplemod.time_shard": "Time Shard",
+  "block.examplemod.artifact_forge": "Artifact Forge",
   "item.examplemod.time_rewind": "Time Hourglass (Broken)",
   "item.examplemod.time_rewind.tooltip.usage": "Absorbs the holder's time while carried; usable once fully charged",
   "item.examplemod.time_rewind.tier": "Tier: %s  |  Capacity: %s s  |  Rewind: %s s",

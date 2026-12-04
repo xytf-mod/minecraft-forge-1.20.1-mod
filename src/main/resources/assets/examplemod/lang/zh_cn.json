@@ -3,6 +3,7 @@
   "item.examplemod.artifact_shard": "神器碎片",
   "item.examplemod.empty_hourglass": "沙漏（没沙子）",
   "item.examplemod.time_shard": "时间碎片",
+  "block.examplemod.artifact_forge": "神器锻造台",
   "item.examplemod.time_rewind": "时间沙漏（破损）",
   "item.examplemod.time_rewind.tooltip.usage": "携带时持续吸收使用者的时间，充满后方可使用",
   "item.examplemod.time_rewind.tier": "位格：%s 阶 ｜ 储存上限：%s 秒 ｜ 回溯：%s 秒",

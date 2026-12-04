@@ -1,13 +1,19 @@
 package com.example.examplemod;
 
 import com.mojang.logging.LogUtils;
+import com.example.examplemod.block.ArtifactForgeBlock;
+import com.example.examplemod.block.ArtifactForgeBlockEntity;
+import com.example.examplemod.client.ArtifactForgeScreen;
 import com.example.examplemod.item.TimeRewindItem;
+import com.example.examplemod.menu.ArtifactForgeMenu;
 import com.example.examplemod.recipe.TierUpgradeRecipe;
 import com.example.examplemod.recipe.TimeSandUpgradeRecipe;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -17,10 +23,13 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -49,6 +58,11 @@ public class ExampleMod
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "examplemod" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    // 方块实体与容器菜单
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MODID);
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(ForgeRegistries.MENU_TYPES, MODID);
 
     // Creates a new Block with the id "examplemod:example_block", combining the namespace and path
     public static final RegistryObject<Block> EXAMPLE_BLOCK = BLOCKS.register("example_block", () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.STONE)));
@@ -73,6 +87,19 @@ public class ExampleMod
     // 时间碎片：用于提升沙漏位格
     public static final RegistryObject<Item> TIME_SHARD = ITEMS.register("time_shard",
             () -> new Item(new Item.Properties()));
+
+    // 神器锻造台：方块、方块物品、方块实体与界面
+    public static final RegistryObject<Block> ARTIFACT_FORGE = BLOCKS.register("artifact_forge",
+            () -> new ArtifactForgeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.5F).requiresCorrectToolForDrops().sound(SoundType.METAL)));
+    public static final RegistryObject<Item> ARTIFACT_FORGE_ITEM = ITEMS.register("artifact_forge",
+            () -> new BlockItem(ARTIFACT_FORGE.get(), new Item.Properties()));
+    public static final RegistryObject<BlockEntityType<ArtifactForgeBlockEntity>> ARTIFACT_FORGE_BE =
+            BLOCK_ENTITIES.register("artifact_forge", () -> BlockEntityType.Builder
+                    .of(ArtifactForgeBlockEntity::new, ARTIFACT_FORGE.get()).build(null));
+    public static final RegistryObject<MenuType<ArtifactForgeMenu>> ARTIFACT_FORGE_MENU = MENUS.register(
+            "artifact_forge", () -> IForgeMenuType.create(
+                    (id, inventory, data) -> new ArtifactForgeMenu(id, inventory, data.readBlockPos())));
 
     // 升级配方序列化器
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
@@ -105,6 +132,9 @@ public class ExampleMod
         CREATIVE_MODE_TABS.register(modEventBus);
         // 注册升级配方序列化器
         RECIPE_SERIALIZERS.register(modEventBus);
+        // 注册方块实体与菜单
+        BLOCK_ENTITIES.register(modEventBus);
+        MENUS.register(modEventBus);
 
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
@@ -148,6 +178,9 @@ public class ExampleMod
             event.accept(TIME_REWIND);
             event.accept(EMPTY_HOURGLASS);
         }
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(ARTIFACT_FORGE_ITEM);
+        }
     }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call
@@ -168,6 +201,7 @@ public class ExampleMod
             // Some client setup code
             LOGGER.info("HELLO FROM CLIENT SETUP");
             LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+            MenuScreens.register(ARTIFACT_FORGE_MENU.get(), ArtifactForgeScreen::new);
         }
     }
 }
