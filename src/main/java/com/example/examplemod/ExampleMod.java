@@ -88,15 +88,23 @@ public class ExampleMod
     public static final RegistryObject<Item> TIME_SHARD = ITEMS.register("time_shard",
             () -> new Item(new Item.Properties()));
 
-    // 神器锻造台：方块、方块物品、方块实体与界面
-    public static final RegistryObject<Block> ARTIFACT_FORGE = BLOCKS.register("artifact_forge",
-            () -> new ArtifactForgeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                    .strength(3.5F).requiresCorrectToolForDrops().sound(SoundType.METAL)));
-    public static final RegistryObject<Item> ARTIFACT_FORGE_ITEM = ITEMS.register("artifact_forge",
-            () -> new BlockItem(ARTIFACT_FORGE.get(), new Item.Properties()));
+    // 神器锻造台：初级 / 中级 / 高级三个方块，共用方块实体与界面
+    public static final RegistryObject<Block> ARTIFACT_FORGE_BASIC = BLOCKS.register("artifact_forge_basic",
+            () -> new ArtifactForgeBlock(forgeProperties(), 1));
+    public static final RegistryObject<Block> ARTIFACT_FORGE_INTERMEDIATE = BLOCKS.register("artifact_forge_intermediate",
+            () -> new ArtifactForgeBlock(forgeProperties(), 2));
+    public static final RegistryObject<Block> ARTIFACT_FORGE_ADVANCED = BLOCKS.register("artifact_forge_advanced",
+            () -> new ArtifactForgeBlock(forgeProperties(), 3));
+    public static final RegistryObject<Item> ARTIFACT_FORGE_BASIC_ITEM = ITEMS.register("artifact_forge_basic",
+            () -> new BlockItem(ARTIFACT_FORGE_BASIC.get(), new Item.Properties()));
+    public static final RegistryObject<Item> ARTIFACT_FORGE_INTERMEDIATE_ITEM = ITEMS.register("artifact_forge_intermediate",
+            () -> new BlockItem(ARTIFACT_FORGE_INTERMEDIATE.get(), new Item.Properties()));
+    public static final RegistryObject<Item> ARTIFACT_FORGE_ADVANCED_ITEM = ITEMS.register("artifact_forge_advanced",
+            () -> new BlockItem(ARTIFACT_FORGE_ADVANCED.get(), new Item.Properties()));
     public static final RegistryObject<BlockEntityType<ArtifactForgeBlockEntity>> ARTIFACT_FORGE_BE =
             BLOCK_ENTITIES.register("artifact_forge", () -> BlockEntityType.Builder
-                    .of(ArtifactForgeBlockEntity::new, ARTIFACT_FORGE.get()).build(null));
+                    .of(ArtifactForgeBlockEntity::new, ARTIFACT_FORGE_BASIC.get(),
+                            ARTIFACT_FORGE_INTERMEDIATE.get(), ARTIFACT_FORGE_ADVANCED.get()).build(null));
     public static final RegistryObject<MenuType<ArtifactForgeMenu>> ARTIFACT_FORGE_MENU = MENUS.register(
             "artifact_forge", () -> IForgeMenuType.create(
                     (id, inventory, data) -> new ArtifactForgeMenu(id, inventory, data.readBlockPos())));
@@ -116,6 +124,11 @@ public class ExampleMod
             .displayItems((parameters, output) -> {
                 output.accept(EXAMPLE_ITEM.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
             }).build());
+
+    private static BlockBehaviour.Properties forgeProperties() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                .strength(3.5F).requiresCorrectToolForDrops().sound(SoundType.METAL);
+    }
 
     public ExampleMod(FMLJavaModLoadingContext context)
     {
@@ -179,7 +192,9 @@ public class ExampleMod
             event.accept(EMPTY_HOURGLASS);
         }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            event.accept(ARTIFACT_FORGE_ITEM);
+            event.accept(ARTIFACT_FORGE_BASIC_ITEM);
+            event.accept(ARTIFACT_FORGE_INTERMEDIATE_ITEM);
+            event.accept(ARTIFACT_FORGE_ADVANCED_ITEM);
         }
     }
 

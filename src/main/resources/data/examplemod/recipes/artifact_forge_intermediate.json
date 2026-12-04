@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GFG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "F": {
+      "item": "examplemod:artifact_forge_basic"
+    }
+  },
+  "result": {
+    "item": "examplemod:artifact_forge_intermediate"
+  }
+}

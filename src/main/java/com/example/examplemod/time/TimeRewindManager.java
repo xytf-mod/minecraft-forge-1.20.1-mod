@@ -67,6 +67,8 @@ public final class TimeRewindManager {
     public static final String CHARGE_TAG = "StoredTime";
     /** 物品 NBT：位格等级（1–9）。 */
     public static final String TIER_TAG = "Tier";
+    /** 物品 NBT：神器品质（0 破损 / 1 普通 / 2 高阶）。 */
+    public static final String QUALITY_TAG = "Quality";
     /** 物品 NBT：时之沙升级次数（每次 +1 秒储存与回溯）。 */
     public static final String UPGRADES_TAG = "Upgrades";
 
@@ -81,6 +83,13 @@ public final class TimeRewindManager {
         CompoundTag tag = stack.getTag();
         int tier = tag == null ? 1 : tag.getInt(TIER_TAG);
         return tier < 1 ? 1 : Math.min(tier, MAX_TIER);
+    }
+
+    /** 神器品质：0 破损、1 普通、2 高阶。 */
+    public static int getQuality(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        int quality = tag == null ? 0 : tag.getInt(QUALITY_TAG);
+        return Math.max(0, Math.min(quality, 2));
     }
 
     /** 当前位格允许的最多时之沙升级次数：储存上限 10 × 阶数，减去基础 5 秒。 */

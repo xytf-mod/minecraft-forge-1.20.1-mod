@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "AFA",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "F": {
+      "item": "examplemod:artifact_forge_intermediate"
+    }
+  },
+  "result": {
+    "item": "examplemod:artifact_forge_advanced"
+  }
+}

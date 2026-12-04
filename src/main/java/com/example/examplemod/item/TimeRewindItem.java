@@ -3,6 +3,7 @@ package com.example.examplemod.item;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -20,8 +21,40 @@ import java.util.List;
  */
 public class TimeRewindItem extends Item {
 
+    private static final ChatFormatting[] RAINBOW = {
+            ChatFormatting.RED, ChatFormatting.GOLD, ChatFormatting.YELLOW,
+            ChatFormatting.GREEN, ChatFormatting.AQUA, ChatFormatting.LIGHT_PURPLE
+    };
+
     public TimeRewindItem(Properties properties) {
         super(properties);
+    }
+
+    /** 名称按品质变色：破损保持原色，普通金色，高阶逐字炫彩。 */
+    @Override
+    public Component getName(ItemStack stack) {
+        int quality = TimeRewindManager.getQuality(stack);
+        if (quality == 1) {
+            return Component.translatable("item.examplemod.time_rewind.normal").withStyle(ChatFormatting.GOLD);
+        }
+        if (quality == 2) {
+            return rainbow(Component.translatable("item.examplemod.time_rewind.advanced").getString());
+        }
+        return super.getName(stack);
+    }
+
+    private static Component rainbow(String text) {
+        MutableComponent result = Component.empty();
+        int index = 0;
+        for (int codePoint : text.codePoints().toArray()) {
+            String character = new String(Character.toChars(codePoint));
+            if (character.isBlank()) {
+                result.append(Component.literal(character));
+            } else {
+                result.append(Component.literal(character).withStyle(RAINBOW[index++ % RAINBOW.length]));
+            }
+        }
+        return result;
     }
 
     @Override
@@ -54,8 +87,15 @@ public class TimeRewindItem extends Item {
         int threshold = TimeRewindManager.minimumSeconds(stack);
         int rewind = TimeRewindManager.rewindSeconds(stack);
         float cooldown = TimeRewindManager.cooldownTicks(stack) / 20.0F;
+        String qualityKey = switch (TimeRewindManager.getQuality(stack)) {
+            case 1 -> "quality.examplemod.normal";
+            case 2 -> "quality.examplemod.advanced";
+            default -> "quality.examplemod.broken";
+        };
 
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.usage").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.examplemod.time_rewind.quality",
+                Component.translatable(qualityKey)).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tier", tier, capacity, threshold)
                 .withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cooldown",

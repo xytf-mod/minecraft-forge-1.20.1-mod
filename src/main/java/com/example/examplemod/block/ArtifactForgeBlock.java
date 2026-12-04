@@ -21,12 +21,21 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
 
 /**
- * 神器锻造台：右键打开界面，用于制作时间沙漏与提升其升级/位格。
+ * 神器锻造台（初级 / 中级 / 高级）：右键打开界面，用于制作与升级神器。
+ * 锻造台等级决定能处理的神器品质上限。
  */
 public class ArtifactForgeBlock extends BaseEntityBlock {
 
-    public ArtifactForgeBlock(Properties properties) {
+    /** 1 = 初级（破损）、2 = 中级（普通）、3 = 高级（高阶）。 */
+    private final int level;
+
+    public ArtifactForgeBlock(Properties properties, int level) {
         super(properties);
+        this.level = level;
+    }
+
+    public int getLevel() {
+        return level;
     }
 
     @Override
