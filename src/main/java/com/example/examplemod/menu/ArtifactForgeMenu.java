@@ -56,6 +56,11 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         return forge.stillValid(player);
     }
 
+    /** 当前锻造台等级，供界面显示配色。 */
+    public int getForgeLevel() {
+        return forge instanceof ArtifactForgeBlockEntity forgeEntity ? forgeEntity.getForgeLevel() : 1;
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);

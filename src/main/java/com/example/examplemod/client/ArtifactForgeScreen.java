@@ -1,6 +1,8 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.block.ArtifactForgeBlockEntity;
 import com.example.examplemod.menu.ArtifactForgeMenu;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -26,5 +28,24 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         // 贴图实际尺寸为 176×166，必须显式指定，否则默认按 256×256 采样会拉伸并截断
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, 176, 166);
+        // 标题下方的高亮线按锻造台等级着色
+        int accent = switch (menu.getForgeLevel()) {
+            case 2 -> 0xFF6FA8C8;
+            case 3 -> 0xFF9C6AD8;
+            default -> 0xFFC97A2A;
+        };
+        graphics.fill(leftPos + 8, topPos + 21, leftPos + 168, topPos + 23, accent);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        // 右上角显示当前锻造状态
+        boolean ready = menu.getSlot(ArtifactForgeBlockEntity.RESULT_SLOT).hasItem();
+        Component status = Component.translatable(
+                        ready ? "gui.examplemod.forge.ready" : "gui.examplemod.forge.idle")
+                .withStyle(ready ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        graphics.drawString(font, status,
+                leftPos + imageWidth - 8 - font.width(status), topPos + 6, 0xFFFFFF, false);
     }
 }

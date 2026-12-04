@@ -12,6 +12,8 @@
   "item.examplemod.time_rewind.normal": "时间沙漏（普通）",
   "item.examplemod.time_rewind.advanced": "时间沙漏（高阶）",
   "item.examplemod.time_rewind.quality": "品质：%s",
+  "gui.examplemod.forge.ready": "可锻造",
+  "gui.examplemod.forge.idle": "放入神器与材料",
   "item.examplemod.time_rewind": "时间沙漏（破损）",
   "item.examplemod.time_rewind.tooltip.usage": "携带时持续吸收使用者的时间，充满后方可使用",
   "item.examplemod.time_rewind.tier": "位格：%s 阶 ｜ 储存上限：%s 秒 ｜ 使用门槛：%s 秒",
