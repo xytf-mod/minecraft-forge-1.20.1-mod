@@ -1,6 +1,6 @@
 {
   "item.examplemod.time_rewind": "Time Rewind",
   "item.examplemod.time_rewind.tooltip": "Rewinds you and everything within 16 blocks to the state 5 seconds ago",
-  "item.examplemod.time_rewind.tooltip.cooldown": "Cooldown: 60 seconds",
+  "item.examplemod.time_rewind.tooltip.cooldown": "Cooldown: 8 seconds",
   "item.examplemod.time_rewind.not_ready": "Not enough time recorded yet"
 }

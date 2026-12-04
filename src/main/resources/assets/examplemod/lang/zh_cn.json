@@ -1,6 +1,6 @@
 {
   "item.examplemod.time_rewind": "时间回溯",
   "item.examplemod.time_rewind.tooltip": "将你以及周围 16 格内的一切还原到 5 秒前的状态",
-  "item.examplemod.time_rewind.tooltip.cooldown": "冷却时间：60 秒",
+  "item.examplemod.time_rewind.tooltip.cooldown": "冷却时间：8 秒",
   "item.examplemod.time_rewind.not_ready": "时间记录不足，暂时无法回溯"
 }

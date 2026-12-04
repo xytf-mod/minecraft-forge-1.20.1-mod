@@ -51,8 +51,8 @@ public final class TimeRewindManager {
     public static final int SNAPSHOT_COUNT = 21;
     /** 以玩家为中心的还原半径（方块）。 */
     public static final int RADIUS = 16;
-    /** 使用冷却：60 秒。 */
-    public static final int COOLDOWN_TICKS = 20 * 60;
+    /** 使用冷却：8 秒（测试用，正式版可改回 20 * 60）。 */
+    public static final int COOLDOWN_TICKS = 20 * 8;
 
     private static final Map<UUID, Deque<Snapshot>> HISTORIES = new HashMap<>();
     private static final MutableBlockPos CURSOR = new MutableBlockPos();
