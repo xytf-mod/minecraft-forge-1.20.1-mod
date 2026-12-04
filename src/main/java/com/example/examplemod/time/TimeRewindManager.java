@@ -18,6 +18,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -67,7 +68,7 @@ public final class TimeRewindManager {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (!isHoldingCharm(player)) {
+            if (!hasCharm(player)) {
                 HISTORIES.remove(player.getUUID());
                 continue;
             }
@@ -75,8 +76,18 @@ public final class TimeRewindManager {
         }
     }
 
-    private static boolean isHoldingCharm(ServerPlayer player) {
-        return isCharm(player.getMainHandItem()) || isCharm(player.getOffhandItem());
+    /**
+     * 只要物品栏内带有回溯道具就持续记录（不要求拿在手上），
+     * 这样玩家可以先用武器击杀生物，再切回道具回溯。
+     */
+    private static boolean hasCharm(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (isCharm(inventory.getItem(slot))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isCharm(ItemStack stack) {
@@ -258,6 +269,9 @@ public final class TimeRewindManager {
      * 用快照 NBT 重新生成实体：死亡/消失的生物复活，被拾取的掉落物重新落地。
      */
     private static void respawnEntity(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
+        if (state.nbt().contains("Health") && state.health() <= 0.0F) {
+            return;
+        }
         CompoundTag tag = state.nbt().copy();
         tag.remove("DeathTime");
         tag.remove("HurtTime");
@@ -319,6 +333,9 @@ public final class TimeRewindManager {
         player.getInventory().load(state.inventory());
         player.getInventory().selected = Math.max(0, Math.min(8, state.selectedSlot()));
         player.containerMenu.broadcastChanges();
+        player.setExperienceLevels(state.experienceLevel());
+        player.experienceProgress = state.experienceProgress();
+        player.totalExperience = state.totalExperience();
     }
 
     public static void forget(UUID playerId) {
@@ -366,7 +383,8 @@ public final class TimeRewindManager {
     private record PlayerState(double x, double y, double z, float yRot, float xRot, float health,
                                float absorption, int food, float saturation, float exhaustion, int air,
                                int fireTicks, double fallDistance, Vec3 motion, List<MobEffectInstance> effects,
-                               ListTag inventory, int selectedSlot) {
+                               ListTag inventory, int selectedSlot, int experienceLevel,
+                               float experienceProgress, int totalExperience) {
 
         static PlayerState of(ServerPlayer player) {
             List<MobEffectInstance> effects = new ArrayList<>();
@@ -378,7 +396,8 @@ public final class TimeRewindManager {
                     player.getHealth(), player.getAbsorptionAmount(), player.getFoodData().getFoodLevel(),
                     player.getFoodData().getSaturationLevel(), player.getFoodData().getExhaustionLevel(),
                     player.getAirSupply(), player.getRemainingFireTicks(), player.fallDistance,
-                    player.getDeltaMovement(), List.copyOf(effects), inventory, player.getInventory().selected);
+                    player.getDeltaMovement(), List.copyOf(effects), inventory, player.getInventory().selected,
+                    player.experienceLevel, player.experienceProgress, player.totalExperience);
         }
     }
 
