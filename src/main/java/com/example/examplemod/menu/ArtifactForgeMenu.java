@@ -2,6 +2,7 @@ package com.example.examplemod.menu;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.block.ArtifactForgeBlockEntity;
+import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.Container;
@@ -59,6 +60,22 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
     /** 当前锻造台等级，供界面显示配色。 */
     public int getForgeLevel() {
         return forge instanceof ArtifactForgeBlockEntity forgeEntity ? forgeEntity.getForgeLevel() : 1;
+    }
+
+    /** 界面状态：0 未放神器、1 需要更高级锻造台、2 材料不足、3 可锻造。 */
+    public int getForgeStatus() {
+        ItemStack base = forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT);
+        if (base.isEmpty()) {
+            return 0;
+        }
+        if (!forge.getItem(ArtifactForgeBlockEntity.RESULT_SLOT).isEmpty()) {
+            return 3;
+        }
+        if (base.is(ExampleMod.TIME_REWIND.get())
+                && TimeRewindManager.getQuality(base) >= getForgeLevel()) {
+            return 1;
+        }
+        return 2;
     }
 
     @Override

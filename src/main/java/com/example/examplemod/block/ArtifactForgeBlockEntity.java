@@ -75,7 +75,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         }
 
         if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
-            if (sand == 1 && shards == 1 && timeShards == 0) {
+            if (sand >= 1 && shards >= 1 && timeShards == 0) {
                 return new ItemStack(ExampleMod.TIME_REWIND.get());
             }
             return ItemStack.EMPTY;

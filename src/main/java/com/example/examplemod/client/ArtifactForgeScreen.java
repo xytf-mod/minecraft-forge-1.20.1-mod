@@ -1,6 +1,5 @@
 package com.example.examplemod.client;
 
-import com.example.examplemod.block.ArtifactForgeBlockEntity;
 import com.example.examplemod.menu.ArtifactForgeMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -41,11 +40,17 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         // 右上角显示当前锻造状态
-        boolean ready = menu.getSlot(ArtifactForgeBlockEntity.RESULT_SLOT).hasItem();
-        Component status = Component.translatable(
-                        ready ? "gui.examplemod.forge.ready" : "gui.examplemod.forge.idle")
-                .withStyle(ready ? ChatFormatting.GREEN : ChatFormatting.GRAY);
-        graphics.drawString(font, status,
-                leftPos + imageWidth - 8 - font.width(status), topPos + 6, 0xFFFFFF, false);
+        int status = menu.getForgeStatus();
+        String key = switch (status) {
+            case 1 -> "gui.examplemod.forge.level";
+            case 2 -> "gui.examplemod.forge.materials";
+            case 3 -> "gui.examplemod.forge.ready";
+            default -> "gui.examplemod.forge.no_artifact";
+        };
+        ChatFormatting color = status == 3 ? ChatFormatting.GREEN
+                : status == 1 ? ChatFormatting.RED : ChatFormatting.GRAY;
+        Component text = Component.translatable(key).withStyle(color);
+        graphics.drawString(font, text,
+                leftPos + imageWidth - 8 - font.width(text), topPos + 6, 0xFFFFFF, false);
     }
 }
