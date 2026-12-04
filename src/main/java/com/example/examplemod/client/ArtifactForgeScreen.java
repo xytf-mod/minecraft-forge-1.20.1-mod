@@ -24,6 +24,7 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        // 贴图实际尺寸为 176×166，必须显式指定，否则默认按 256×256 采样会拉伸并截断
+        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, 176, 166);
     }
 }
