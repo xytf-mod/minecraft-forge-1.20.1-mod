@@ -15,6 +15,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -32,8 +33,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -194,6 +197,10 @@ public final class TimeRewindManager {
     }
 
     private static void restoreEntities(ServerLevel level, Snapshot snapshot) {
+        Set<UUID> snapshotIds = new HashSet<>();
+        for (EntityState state : snapshot.entities()) {
+            snapshotIds.add(state.uuid());
+        }
         Map<UUID, Entity> present = new HashMap<>();
         for (Entity entity : level.getAllEntities()) {
             present.put(entity.getUUID(), entity);
@@ -212,7 +219,7 @@ public final class TimeRewindManager {
                 entity.discard();
             }
             if (state.nbt() != null) {
-                respawnLiving(level, state);
+                respawnLiving(level, state, snapshotIds);
             }
         }
     }
@@ -226,7 +233,7 @@ public final class TimeRewindManager {
     /**
      * 用快照 NBT 重新生成生物，实现 5 秒内死亡/消失的生物复活。
      */
-    private static void respawnLiving(ServerLevel level, EntityState state) {
+    private static void respawnLiving(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
         CompoundTag tag = state.nbt().copy();
         tag.remove("DeathTime");
         tag.remove("HurtTime");
@@ -242,6 +249,26 @@ public final class TimeRewindManager {
             living.setHealth(Math.min(state.health(), living.getMaxHealth()));
         }
         level.addFreshEntity(restored);
+        removeNewDrops(level, state, snapshotIds);
+    }
+
+    /**
+     * 删除复活生物在回溯窗口内新产生的掉落物，避免“生物复活 + 掉落物保留”的双份收益。
+     * 仅清理该生物快照位置 8 格内、快照中不存在的掉落物。
+     */
+    private static void removeNewDrops(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
+        int windowTicks = SNAPSHOT_COUNT * RECORD_INTERVAL_TICKS;
+        AABB area = new AABB(state.x() - 8.0D, state.y() - 8.0D, state.z() - 8.0D,
+                state.x() + 8.0D, state.y() + 8.0D, state.z() + 8.0D);
+        List<ItemEntity> drops = new ArrayList<>();
+        for (Entity entity : level.getEntities((Entity) null, area, target -> target instanceof ItemEntity)) {
+            if (entity.tickCount <= windowTicks && !snapshotIds.contains(entity.getUUID())) {
+                drops.add((ItemEntity) entity);
+            }
+        }
+        for (ItemEntity drop : drops) {
+            drop.discard();
+        }
     }
 
     private static void restorePlayer(ServerPlayer player, PlayerState state) {
