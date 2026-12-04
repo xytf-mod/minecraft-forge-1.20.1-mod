@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.food.FoodData;
@@ -253,21 +254,22 @@ public final class TimeRewindManager {
     }
 
     /**
-     * 删除复活生物在回溯窗口内新产生的掉落物，避免“生物复活 + 掉落物保留”的双份收益。
-     * 仅清理该生物快照位置 8 格内、快照中不存在的掉落物。
+     * 删除复活生物在回溯窗口内新产生的掉落物与经验球，避免“生物复活 + 战利品保留”的双份收益。
+     * 仅清理该生物快照位置 8 格内、快照中不存在的新实体。
      */
     private static void removeNewDrops(ServerLevel level, EntityState state, Set<UUID> snapshotIds) {
         int windowTicks = SNAPSHOT_COUNT * RECORD_INTERVAL_TICKS;
         AABB area = new AABB(state.x() - 8.0D, state.y() - 8.0D, state.z() - 8.0D,
                 state.x() + 8.0D, state.y() + 8.0D, state.z() + 8.0D);
-        List<ItemEntity> drops = new ArrayList<>();
-        for (Entity entity : level.getEntities((Entity) null, area, target -> target instanceof ItemEntity)) {
+        List<Entity> newLoot = new ArrayList<>();
+        for (Entity entity : level.getEntities((Entity) null, area,
+                target -> target instanceof ItemEntity || target instanceof ExperienceOrb)) {
             if (entity.tickCount <= windowTicks && !snapshotIds.contains(entity.getUUID())) {
-                drops.add((ItemEntity) entity);
+                newLoot.add(entity);
             }
         }
-        for (ItemEntity drop : drops) {
-            drop.discard();
+        for (Entity entity : newLoot) {
+            entity.discard();
         }
     }
 
