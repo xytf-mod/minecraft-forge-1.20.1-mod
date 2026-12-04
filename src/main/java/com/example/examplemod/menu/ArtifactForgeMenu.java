@@ -25,6 +25,7 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
     private static final int PLAYER_INV_START = FORGE_SLOT_COUNT;
 
     private final Container forge;
+    private final BlockPos forgePos;
 
     public ArtifactForgeMenu(int id, Inventory playerInventory, FriendlyByteBuf data) {
         this(id, playerInventory, data.readBlockPos());
@@ -32,6 +33,7 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
 
     public ArtifactForgeMenu(int id, Inventory playerInventory, BlockPos pos) {
         super(ExampleMod.ARTIFACT_FORGE_MENU.get(), id);
+        this.forgePos = pos;
         BlockEntity blockEntity = playerInventory.player.level().getBlockEntity(pos);
         this.forge = blockEntity instanceof ArtifactForgeBlockEntity found ? found : new SimpleContainer(ArtifactForgeBlockEntity.SIZE);
 
@@ -64,20 +66,24 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         return forge instanceof ArtifactForgeBlockEntity forgeEntity ? forgeEntity.getForgeLevel() : 1;
     }
 
-    /** 状态栏简短文本：仅显示四种主要状态，详细原因放在产物槽悬浮提示里。 */
-    public Component getShortStatus() {
-        ItemStack base = forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT);
-        if (base.isEmpty()) {
-            return Component.translatable("gui.examplemod.forge.no_artifact").withStyle(ChatFormatting.GRAY);
-        }
-        if (!forge.getItem(ArtifactForgeBlockEntity.RESULT_SLOT).isEmpty()) {
-            return Component.translatable("gui.examplemod.forge.ready").withStyle(ChatFormatting.GREEN);
-        }
-        if (base.is(ExampleMod.TIME_REWIND.get())
-                && TimeRewindManager.getQuality(base) >= getForgeLevel()) {
-            return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
-        }
-        return Component.translatable("gui.examplemod.forge.materials").withStyle(ChatFormatting.GRAY);
+    /** 锻造台坐标，一键升级请求需要携带。 */
+    public BlockPos getForgePos() {
+        return forgePos;
+    }
+
+    /** 左侧是否放入了可升级的时间沙漏。 */
+    public boolean hasArtifact() {
+        return forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT).is(ExampleMod.TIME_REWIND.get());
+    }
+
+    /** 左侧神器的当前位格。 */
+    public int getArtifactTier() {
+        return TimeRewindManager.getTier(forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT));
+    }
+
+    /** 左侧神器的当前级数（1 + 时之沙强化次数）。 */
+    public int getArtifactLevel() {
+        return TimeRewindManager.getUpgrades(forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT)) + 1;
     }
 
     /** 悬浮提示用的详细说明，指出当前缺少什么材料。 */

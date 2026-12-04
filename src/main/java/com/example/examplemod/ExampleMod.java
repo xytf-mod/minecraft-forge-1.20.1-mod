@@ -7,6 +7,7 @@ import com.example.examplemod.client.ArtifactForgeScreen;
 import com.example.examplemod.item.MaterialItem;
 import com.example.examplemod.item.TimeRewindItem;
 import com.example.examplemod.menu.ArtifactForgeMenu;
+import com.example.examplemod.network.ModNetwork;
 import com.example.examplemod.time.TimeRewindManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -135,6 +136,8 @@ public class ExampleMod
         // 注册方块实体与菜单
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
+        // 注册网络通道（锻造台一键升级请求）
+        ModNetwork.register();
 
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);

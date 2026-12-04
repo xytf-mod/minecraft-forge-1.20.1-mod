@@ -3,9 +3,13 @@ package com.example.examplemod.block;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.menu.ArtifactForgeMenu;
 import com.example.examplemod.time.TimeRewindManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
@@ -155,6 +159,105 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         }
         recomputeResult();
         setChanged();
+    }
+
+    /** 一键升级：先从材料槽、再从玩家背包扣除材料，把左侧神器直接提升到目标阶位与级数。 */
+    public void applyAutoUpgrade(ServerPlayer player, int targetTier, int targetLevel) {
+        ItemStack base = items.get(ARTIFACT_SLOT);
+        if (base.isEmpty() || !base.is(ExampleMod.TIME_REWIND.get())) {
+            player.displayClientMessage(Component.translatable("forge.examplemod.auto.no_artifact"), true);
+            return;
+        }
+        if (TimeRewindManager.getQuality(base) >= getForgeLevel()) {
+            player.displayClientMessage(Component.translatable("forge.examplemod.auto.need_level"), true);
+            return;
+        }
+        int tier = TimeRewindManager.getTier(base);
+        int level = TimeRewindManager.getUpgrades(base) + 1;
+        int newTier = Mth.clamp(targetTier, tier, TimeRewindManager.MAX_TIER);
+        int newLevel = Mth.clamp(targetLevel, level, TimeRewindManager.maxUpgrades(newTier) + 1);
+        if (newTier == tier && newLevel == level) {
+            player.displayClientMessage(Component.translatable("forge.examplemod.auto.no_change"), true);
+            return;
+        }
+        int shardCost = 0;
+        for (int t = tier; t < newTier; t++) {
+            shardCost += t;
+        }
+        int sandCost = (newLevel - level) * 8;
+        if (countAvailable(player, ExampleMod.TIME_SHARD.get()) < shardCost
+                || countAvailable(player, ExampleMod.TIME_SAND.get()) < sandCost) {
+            player.displayClientMessage(Component.translatable("forge.examplemod.auto.missing"), true);
+            return;
+        }
+        takeAvailable(player, ExampleMod.TIME_SHARD.get(), shardCost);
+        takeAvailable(player, ExampleMod.TIME_SAND.get(), sandCost);
+        ItemStack upgraded = base.copy();
+        upgraded.setCount(1);
+        upgraded.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, newTier);
+        upgraded.getOrCreateTag().putInt(TimeRewindManager.UPGRADES_TAG, newLevel - 1);
+        items.set(ARTIFACT_SLOT, upgraded);
+        recomputeResult();
+        setChanged();
+        player.displayClientMessage(Component.translatable("forge.examplemod.auto.done",
+                newTier, newLevel, TimeRewindManager.BASE_SECONDS + newLevel - 1)
+                .withStyle(ChatFormatting.GREEN), true);
+    }
+
+    /** 统计材料：锻造台材料槽 + 玩家背包 + 副手。 */
+    private int countAvailable(Player player, Item item) {
+        int amount = 0;
+        for (int slot = MATERIAL_SLOT_START; slot < MATERIAL_SLOT_START + MATERIAL_SLOT_COUNT; slot++) {
+            ItemStack stack = items.get(slot);
+            if (stack.is(item)) {
+                amount += stack.getCount();
+            }
+        }
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.is(item)) {
+                amount += stack.getCount();
+            }
+        }
+        for (ItemStack stack : player.getInventory().offhand) {
+            if (stack.is(item)) {
+                amount += stack.getCount();
+            }
+        }
+        return amount;
+    }
+
+    /** 扣除材料：优先消耗锻造台材料槽，不足部分再从玩家背包与副手扣除。 */
+    private void takeAvailable(Player player, Item item, int amount) {
+        int remaining = amount;
+        for (int slot = MATERIAL_SLOT_START; slot < MATERIAL_SLOT_START + MATERIAL_SLOT_COUNT
+                && remaining > 0; slot++) {
+            ItemStack stack = items.get(slot);
+            if (stack.is(item)) {
+                int taken = Math.min(remaining, stack.getCount());
+                stack.shrink(taken);
+                remaining -= taken;
+            }
+        }
+        for (ItemStack stack : player.getInventory().items) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (stack.is(item)) {
+                int taken = Math.min(remaining, stack.getCount());
+                stack.shrink(taken);
+                remaining -= taken;
+            }
+        }
+        for (ItemStack stack : player.getInventory().offhand) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (stack.is(item)) {
+                int taken = Math.min(remaining, stack.getCount());
+                stack.shrink(taken);
+                remaining -= taken;
+            }
+        }
     }
 
     private static int count(ItemStack[] materials, Item item) {
