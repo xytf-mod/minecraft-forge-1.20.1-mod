@@ -122,6 +122,9 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
             if (tier >= TimeRewindManager.MAX_TIER) {
                 return Component.translatable("gui.examplemod.forge.tier_max").withStyle(ChatFormatting.GRAY);
             }
+            if (TimeRewindManager.getUpgrades(base) < TimeRewindManager.maxUpgrades(tier)) {
+                return Component.translatable("gui.examplemod.forge.need_max_level").withStyle(ChatFormatting.GRAY);
+            }
             return Component.translatable("gui.examplemod.forge.need_shard", tier).withStyle(ChatFormatting.GRAY);
         }
         if (shards > 0) {

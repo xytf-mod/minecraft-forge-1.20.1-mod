@@ -113,7 +113,8 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
                     TimeRewindManager.getUpgrades(base) + 1);
             return result;
         }
-        if (timeShards >= tier && sand == 0 && shards == 0 && tier < TimeRewindManager.MAX_TIER) {
+        if (timeShards >= tier && sand == 0 && shards == 0 && tier < TimeRewindManager.MAX_TIER
+                && TimeRewindManager.getUpgrades(base) >= TimeRewindManager.maxUpgrades(tier)) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, tier + 1);
@@ -150,7 +151,9 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
                 } else if (sand >= 8 && shards == 0 && timeShards == 0) {
                     base.shrink(1);
                     consume(materials, ExampleMod.TIME_SAND.get(), 8);
-                } else if (timeShards >= TimeRewindManager.getTier(base) && sand == 0 && shards == 0) {
+                } else if (timeShards >= TimeRewindManager.getTier(base) && sand == 0 && shards == 0
+                        && TimeRewindManager.getUpgrades(base) >= TimeRewindManager
+                                .maxUpgrades(TimeRewindManager.getTier(base))) {
                     int tier = TimeRewindManager.getTier(base);
                     base.shrink(1);
                     consume(materials, ExampleMod.TIME_SHARD.get(), tier);
@@ -175,7 +178,11 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         int tier = TimeRewindManager.getTier(base);
         int level = TimeRewindManager.getUpgrades(base) + 1;
         int newTier = Mth.clamp(targetTier, tier, TimeRewindManager.MAX_TIER);
-        int newLevel = Mth.clamp(targetLevel, level, TimeRewindManager.maxUpgrades(newTier) + 1);
+        // 升阶前必须先把当前阶位强化到满级，跨阶升级时自动把目标级数抬到所需下限
+        int minLevel = newTier > tier
+                ? Math.max(level, TimeRewindManager.maxUpgrades(newTier - 1) + 1)
+                : level;
+        int newLevel = Mth.clamp(targetLevel, minLevel, TimeRewindManager.maxUpgrades(newTier) + 1);
         if (newTier == tier && newLevel == level) {
             player.displayClientMessage(Component.translatable("forge.examplemod.auto.no_change"), true);
             return;

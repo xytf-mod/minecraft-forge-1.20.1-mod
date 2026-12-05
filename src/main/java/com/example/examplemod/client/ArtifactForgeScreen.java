@@ -142,6 +142,15 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
         return TimeRewindManager.maxUpgrades(targetTier) + 1;
     }
 
+    /** 目标级数下限：升阶时必须先把当前阶位强化到满级。 */
+    private int minLevel() {
+        int currentLevel = menu.getArtifactLevel();
+        if (targetTier > menu.getArtifactTier()) {
+            return Math.max(currentLevel, TimeRewindManager.maxUpgrades(targetTier - 1) + 1);
+        }
+        return currentLevel;
+    }
+
     private int shardCost() {
         int cost = 0;
         for (int tier = menu.getArtifactTier(); tier < targetTier; tier++) {
@@ -184,7 +193,7 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
             targetLevel = level;
         }
         targetTier = Mth.clamp(targetTier, tier, TimeRewindManager.MAX_TIER);
-        targetLevel = Mth.clamp(targetLevel, level, maxLevel());
+        targetLevel = Mth.clamp(targetLevel, minLevel(), maxLevel());
     }
 
     @Override
