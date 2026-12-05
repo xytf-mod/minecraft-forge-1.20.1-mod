@@ -88,6 +88,9 @@ public class ExampleMod
     // 永昼时芯：把破损时间沙漏提升为普通
     public static final RegistryObject<Item> ETERNAL_DAY_CORE = ITEMS.register("eternal_day_core",
             () -> new MaterialItem(new Item.Properties(), "item.examplemod.eternal_day_core.lore"));
+    // 光阴残骸：破损升普通所需的附加材料
+    public static final RegistryObject<Item> TIME_REMNANT = ITEMS.register("time_remnant",
+            () -> new MaterialItem(new Item.Properties(), "item.examplemod.time_remnant.lore"));
 
     // 神器锻造台：初级 / 中级 / 高级三个方块，共用方块实体与界面
     public static final RegistryObject<Block> ARTIFACT_FORGE_BASIC = BLOCKS.register("artifact_forge_basic",
@@ -180,6 +183,7 @@ public class ExampleMod
             event.accept(ARTIFACT_SHARD);
             event.accept(TIME_SHARD);
             event.accept(ETERNAL_DAY_CORE);
+            event.accept(TIME_REMNANT);
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(TIME_REWIND);

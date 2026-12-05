@@ -107,7 +107,8 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
         int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
         int dayCores = count(materials, ExampleMod.ETERNAL_DAY_CORE.get());
-        int kinds = (sand > 0 ? 1 : 0) + (shards > 0 ? 1 : 0) + (timeShards > 0 ? 1 : 0)
+        int remnants = count(materials, ExampleMod.TIME_REMNANT.get());
+        int mainKinds = (sand > 0 ? 1 : 0) + (shards > 0 ? 1 : 0) + (timeShards > 0 ? 1 : 0)
                 + (dayCores > 0 ? 1 : 0);
 
         if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
@@ -121,7 +122,8 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         if (quality >= level) {
             return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
         }
-        if (kinds > 1) {
+        // 光阴残骸只能与永昼时芯或神器碎片搭配
+        if (mainKinds > 1 || (remnants > 0 && (sand > 0 || timeShards > 0))) {
             return Component.translatable("gui.examplemod.forge.mixed").withStyle(ChatFormatting.GRAY);
         }
         if (dayCores > 0) {
@@ -131,6 +133,9 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
                 }
                 if (!TimeRewindManager.atQualityCap(base)) {
                     return Component.translatable("gui.examplemod.forge.need_quality_cap").withStyle(ChatFormatting.GRAY);
+                }
+                if (remnants < 1) {
+                    return Component.translatable("gui.examplemod.forge.need_remnant").withStyle(ChatFormatting.GRAY);
                 }
                 return Component.translatable("gui.examplemod.forge.need_day_core").withStyle(ChatFormatting.GRAY);
             }
@@ -153,6 +158,9 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
             if ((level == 2 && quality == 0) || (level == 3 && quality == 1)) {
                 if (!TimeRewindManager.atQualityCap(base)) {
                     return Component.translatable("gui.examplemod.forge.need_quality_cap").withStyle(ChatFormatting.GRAY);
+                }
+                if (level == 2 && quality == 0 && remnants < 1) {
+                    return Component.translatable("gui.examplemod.forge.need_remnant").withStyle(ChatFormatting.GRAY);
                 }
                 return Component.translatable("gui.examplemod.forge.need_quality_shard", level == 2 ? 4 : 8)
                         .withStyle(ChatFormatting.GRAY);
@@ -224,7 +232,8 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
                 return stack.is(ExampleMod.TIME_REWIND.get()) || stack.is(ExampleMod.EMPTY_HOURGLASS.get());
             }
             return stack.is(ExampleMod.TIME_SAND.get()) || stack.is(ExampleMod.TIME_SHARD.get())
-                    || stack.is(ExampleMod.ARTIFACT_SHARD.get()) || stack.is(ExampleMod.ETERNAL_DAY_CORE.get());
+                    || stack.is(ExampleMod.ARTIFACT_SHARD.get()) || stack.is(ExampleMod.ETERNAL_DAY_CORE.get())
+                    || stack.is(ExampleMod.TIME_REMNANT.get());
         }
     }
 
