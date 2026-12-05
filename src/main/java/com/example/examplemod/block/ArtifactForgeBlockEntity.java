@@ -92,27 +92,24 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         if (quality >= forgeLevel) {
             return ItemStack.EMPTY;
         }
-        // 品质提升：品质决定位格区间，破损 1–3 阶、普通 4–6 阶、高阶 7–9 阶
+        // 品质提升只改变品质与可升阶上限，位格保持不变
         // 永昼时芯：中级及以上锻造台，破损 → 普通
         if (forgeLevel >= 2 && quality == 0 && sand == 0 && shards == 0 && timeShards == 0 && dayCores >= 1) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
-            result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, TimeRewindManager.minTierForQuality(1));
             return result;
         }
         if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
-            result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, TimeRewindManager.minTierForQuality(1));
             return result;
         }
         if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 2);
-            result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, TimeRewindManager.minTierForQuality(2));
             return result;
         }
         int tier = TimeRewindManager.getTier(base);

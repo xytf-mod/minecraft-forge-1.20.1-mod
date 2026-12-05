@@ -97,15 +97,6 @@ public final class TimeRewindManager {
         return SECONDS_PER_TIER * tier - BASE_SECONDS;
     }
 
-    /** 品质对应的最低位格：破损 1 阶、普通 4 阶、高阶 7 阶。 */
-    public static int minTierForQuality(int quality) {
-        return switch (quality) {
-            case 1 -> 4;
-            case 2 -> 7;
-            default -> 1;
-        };
-    }
-
     /** 品质对应的最高位格：破损 3 阶、普通 6 阶、高阶 9 阶。 */
     public static int maxTierForQuality(int quality) {
         return switch (quality) {
