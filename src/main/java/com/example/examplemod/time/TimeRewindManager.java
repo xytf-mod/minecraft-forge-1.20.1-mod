@@ -231,9 +231,7 @@ public final class TimeRewindManager {
     private static void record(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         Deque<Snapshot> history = HISTORIES.computeIfAbsent(player.getUUID(), key -> new ArrayDeque<>());
-        if (!history.isEmpty() && !history.peekLast().dimension().equals(level.dimension())) {
-            history.clear();
-        }
+        // 不因切换维度清空历史：普通及以上品质的沙漏可以跨维度回溯
         history.addLast(capture(player, level));
         int limit = snapshotLimit(player);
         while (history.size() > limit) {
@@ -318,22 +316,30 @@ public final class TimeRewindManager {
         if (snapshot == null) {
             return Result.NO_HISTORY;
         }
-        ServerLevel level = player.serverLevel();
-        if (!snapshot.dimension().equals(level.dimension())) {
-            return Result.WRONG_DIMENSION;
+        ServerLevel currentLevel = player.serverLevel();
+        ServerLevel targetLevel = currentLevel;
+        if (!snapshot.dimension().equals(currentLevel.dimension())) {
+            // 只有普通及以上品质才具备跨维度回溯能力
+            if (getQuality(stack) < 1) {
+                return Result.WRONG_DIMENSION;
+            }
+            targetLevel = player.server.getLevel(snapshot.dimension());
+            if (targetLevel == null) {
+                return Result.NO_HISTORY;
+            }
         }
 
-        restoreBlocks(level, snapshot);
-        restoreBlockEntities(level, snapshot);
-        restoreEntities(level, snapshot);
-        restorePlayer(player, snapshot.player());
+        restoreBlocks(targetLevel, snapshot);
+        restoreBlockEntities(targetLevel, snapshot);
+        restoreEntities(targetLevel, snapshot);
+        restorePlayer(player, snapshot.player(), targetLevel);
         resetCharge(player);
         // 回溯后的世界与旧记录不再连续，清空历史，重新累积
         HISTORIES.remove(player.getUUID());
 
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+        targetLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.5F);
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+        targetLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
                 player.getX(), player.getY() + 1.0D, player.getZ(), 80, 1.2D, 1.2D, 1.2D, 0.3D);
         return Result.SUCCESS;
     }
@@ -487,8 +493,13 @@ public final class TimeRewindManager {
         }
     }
 
-    private static void restorePlayer(ServerPlayer player, PlayerState state) {
-        player.teleportTo(state.x(), state.y(), state.z());
+    private static void restorePlayer(ServerPlayer player, PlayerState state, ServerLevel targetLevel) {
+        if (player.serverLevel() != targetLevel) {
+            // 跨维度回溯：连同维度一起回到快照所在世界
+            player.teleportTo(targetLevel, state.x(), state.y(), state.z(), state.yRot(), state.xRot());
+        } else {
+            player.teleportTo(state.x(), state.y(), state.z());
+        }
         player.setYRot(state.yRot());
         player.setXRot(state.xRot());
         player.setYHeadRot(state.yRot());

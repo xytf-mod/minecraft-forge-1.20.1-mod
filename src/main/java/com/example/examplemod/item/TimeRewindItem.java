@@ -69,9 +69,11 @@ public class TimeRewindItem extends Item {
                 serverPlayer.getCooldowns().addCooldown(this, TimeRewindManager.cooldownTicks(stack));
                 return InteractionResultHolder.success(stack);
             }
-            String messageKey = result == TimeRewindManager.Result.NOT_CHARGED
-                    ? "item.examplemod.time_rewind.not_ready"
-                    : "item.examplemod.time_rewind.no_history";
+            String messageKey = switch (result) {
+                case NOT_CHARGED -> "item.examplemod.time_rewind.not_ready";
+                case WRONG_DIMENSION -> "item.examplemod.time_rewind.wrong_dimension";
+                default -> "item.examplemod.time_rewind.no_history";
+            };
             serverPlayer.displayClientMessage(
                     Component.translatable(messageKey).withStyle(ChatFormatting.RED),
                     true);
@@ -98,6 +100,11 @@ public class TimeRewindItem extends Item {
                 Component.translatable(qualityKey)).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tier", tier, capacity, threshold)
                 .withStyle(ChatFormatting.GOLD));
+        // 普通及以上品质具备跨维度回溯能力
+        if (TimeRewindManager.getQuality(stack) > 0) {
+            tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cross_dimension")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cooldown",
                 String.format("%.1f", cooldown)).withStyle(ChatFormatting.DARK_GRAY));
         Component charge = stored >= TimeRewindManager.minimumTicks(stack)
