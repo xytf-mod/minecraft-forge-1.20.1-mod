@@ -43,6 +43,12 @@ public class TimeRewindItem extends Item {
         return super.getName(stack);
     }
 
+    private static String modeKey(int mode) {
+        return mode == TimeRewindManager.MODE_STATE
+                ? "item.examplemod.time_rewind.mode.state"
+                : "item.examplemod.time_rewind.mode.time";
+    }
+
     private static Component rainbow(String text) {
         MutableComponent result = Component.empty();
         int index = 0;
@@ -64,6 +70,23 @@ public class TimeRewindItem extends Item {
             return InteractionResultHolder.success(stack);
         }
         if (player instanceof ServerPlayer serverPlayer) {
+            // 潜行右键：切换模式（普通及以上品质）
+            if (player.isShiftKeyDown()) {
+                if (TimeRewindManager.getQuality(stack) < 1) {
+                    serverPlayer.displayClientMessage(
+                            Component.translatable("item.examplemod.time_rewind.mode.locked")
+                                    .withStyle(ChatFormatting.RED), true);
+                } else {
+                    int mode = TimeRewindManager.getMode(stack) == TimeRewindManager.MODE_TIME
+                            ? TimeRewindManager.MODE_STATE
+                            : TimeRewindManager.MODE_TIME;
+                    TimeRewindManager.setMode(stack, mode);
+                    serverPlayer.displayClientMessage(
+                            Component.translatable("item.examplemod.time_rewind.mode.switched",
+                                    Component.translatable(modeKey(mode))).withStyle(ChatFormatting.AQUA), true);
+                }
+                return InteractionResultHolder.success(stack);
+            }
             TimeRewindManager.Result result = TimeRewindManager.rewind(serverPlayer, stack);
             if (result == TimeRewindManager.Result.SUCCESS) {
                 serverPlayer.getCooldowns().addCooldown(this, TimeRewindManager.cooldownTicks(stack));
@@ -104,6 +127,9 @@ public class TimeRewindItem extends Item {
         if (TimeRewindManager.getQuality(stack) > 0) {
             tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cross_dimension")
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
+            tooltip.add(Component.translatable("item.examplemod.time_rewind.mode",
+                    Component.translatable(modeKey(TimeRewindManager.getMode(stack))))
+                    .withStyle(ChatFormatting.AQUA));
         }
         tooltip.add(Component.translatable("item.examplemod.time_rewind.tooltip.cooldown",
                 String.format("%.1f", cooldown)).withStyle(ChatFormatting.DARK_GRAY));

@@ -57,6 +57,11 @@
   "item.examplemod.time_rewind.charged": "Stored %s s - can rewind %s s",
   "item.examplemod.time_rewind.tooltip.lore": "Its divine power is lost; it can now rewind only a brief moment",
   "item.examplemod.time_rewind.tooltip.cross_dimension": "Ability: rewind across dimensions",
+  "item.examplemod.time_rewind.mode": "Mode: %s (sneak-right-click to switch)",
+  "item.examplemod.time_rewind.mode.time": "Time Rewind",
+  "item.examplemod.time_rewind.mode.state": "State Rewind",
+  "item.examplemod.time_rewind.mode.switched": "Switched to %s",
+  "item.examplemod.time_rewind.mode.locked": "A broken hourglass cannot switch modes",
   "item.examplemod.time_rewind.not_ready": "Not enough time stored yet",
   "item.examplemod.time_rewind.wrong_dimension": "A broken hourglass cannot rewind across dimensions",
   "item.examplemod.time_rewind.no_history": "Not enough world history recorded"

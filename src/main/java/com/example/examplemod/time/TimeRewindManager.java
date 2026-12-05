@@ -76,11 +76,28 @@ public final class TimeRewindManager {
     public static final String QUALITY_TAG = "Quality";
     /** 物品 NBT：时之沙升级次数（每次 +1 秒储存与回溯）。 */
     public static final String UPGRADES_TAG = "Upgrades";
+    /** 物品 NBT：使用模式（0 时间回溯 / 1 状态回溯）。 */
+    public static final String MODE_TAG = "Mode";
+    /** 模式：回溯世界与玩家。 */
+    public static final int MODE_TIME = 0;
+    /** 模式：只回溯玩家状态。 */
+    public static final int MODE_STATE = 1;
 
     private static final MutableBlockPos CURSOR = new MutableBlockPos();
     private static int tickCounter;
 
     private TimeRewindManager() {
+    }
+
+    /** 当前使用模式：0 时间回溯、1 状态回溯。 */
+    public static int getMode(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        int mode = tag == null ? MODE_TIME : tag.getInt(MODE_TAG);
+        return mode == MODE_STATE ? MODE_STATE : MODE_TIME;
+    }
+
+    public static void setMode(ItemStack stack, int mode) {
+        stack.getOrCreateTag().putInt(MODE_TAG, mode == MODE_STATE ? MODE_STATE : MODE_TIME);
     }
 
     /** 位格等级，默认一阶。 */
@@ -340,9 +357,13 @@ public final class TimeRewindManager {
         if (targetLevel == null) {
             return Result.NO_HISTORY;
         }
-        restoreBlocks(targetLevel, snapshot);
-        restoreBlockEntities(targetLevel, snapshot);
-        restoreEntities(targetLevel, snapshot);
+        // 状态回溯只还原玩家，不改变方块与实体
+        boolean stateOnly = getQuality(stack) > 0 && getMode(stack) == MODE_STATE;
+        if (!stateOnly) {
+            restoreBlocks(targetLevel, snapshot);
+            restoreBlockEntities(targetLevel, snapshot);
+            restoreEntities(targetLevel, snapshot);
+        }
         restorePlayer(player, snapshot.player(), targetLevel);
         resetCharge(player);
         // 回溯后的世界与旧记录不再连续，清空历史，重新累积

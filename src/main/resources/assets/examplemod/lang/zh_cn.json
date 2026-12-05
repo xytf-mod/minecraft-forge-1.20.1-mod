@@ -57,6 +57,11 @@
   "item.examplemod.time_rewind.charged": "已储存 %s 秒，可回溯 %s 秒",
   "item.examplemod.time_rewind.tooltip.lore": "它似乎失去了神力，如今只能回溯短暂的时光",
   "item.examplemod.time_rewind.tooltip.cross_dimension": "能力：可跨维度回溯",
+  "item.examplemod.time_rewind.mode": "当前模式：%s（潜行右键切换）",
+  "item.examplemod.time_rewind.mode.time": "时间回溯",
+  "item.examplemod.time_rewind.mode.state": "状态回溯",
+  "item.examplemod.time_rewind.mode.switched": "已切换至%s",
+  "item.examplemod.time_rewind.mode.locked": "破损沙漏无法切换模式",
   "item.examplemod.time_rewind.not_ready": "时间尚未达到使用门槛",
   "item.examplemod.time_rewind.wrong_dimension": "破损沙漏无法进行跨维度回溯",
   "item.examplemod.time_rewind.no_history": "世界记录不足，无法回溯"
