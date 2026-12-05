@@ -106,7 +106,9 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         int sand = count(materials, ExampleMod.TIME_SAND.get());
         int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
         int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
-        int kinds = (sand > 0 ? 1 : 0) + (shards > 0 ? 1 : 0) + (timeShards > 0 ? 1 : 0);
+        int dayCores = count(materials, ExampleMod.ETERNAL_DAY_CORE.get());
+        int kinds = (sand > 0 ? 1 : 0) + (shards > 0 ? 1 : 0) + (timeShards > 0 ? 1 : 0)
+                + (dayCores > 0 ? 1 : 0);
 
         if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
             return Component.translatable("gui.examplemod.forge.base_recipe").withStyle(ChatFormatting.GRAY);
@@ -121,6 +123,14 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         }
         if (kinds > 1) {
             return Component.translatable("gui.examplemod.forge.mixed").withStyle(ChatFormatting.GRAY);
+        }
+        if (dayCores > 0) {
+            if (quality == 0) {
+                return level >= 2
+                        ? Component.translatable("gui.examplemod.forge.need_day_core").withStyle(ChatFormatting.GRAY)
+                        : Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
+            }
+            return Component.translatable("gui.examplemod.forge.invalid").withStyle(ChatFormatting.RED);
         }
         if (timeShards > 0) {
             int tier = TimeRewindManager.getTier(base);
@@ -209,7 +219,7 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
                 return stack.is(ExampleMod.TIME_REWIND.get()) || stack.is(ExampleMod.EMPTY_HOURGLASS.get());
             }
             return stack.is(ExampleMod.TIME_SAND.get()) || stack.is(ExampleMod.TIME_SHARD.get())
-                    || stack.is(ExampleMod.ARTIFACT_SHARD.get());
+                    || stack.is(ExampleMod.ARTIFACT_SHARD.get()) || stack.is(ExampleMod.ETERNAL_DAY_CORE.get());
         }
     }
 

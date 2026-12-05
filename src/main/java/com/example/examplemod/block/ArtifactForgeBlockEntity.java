@@ -72,9 +72,10 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         int sand = count(materials, ExampleMod.TIME_SAND.get());
         int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
         int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
+        int dayCores = count(materials, ExampleMod.ETERNAL_DAY_CORE.get());
         int total = m1.getCount() + m2.getCount() + m3.getCount();
-        // 材料槽只接受这三种材料，混入其他物品则无法锻造
-        if (sand + shards + timeShards != total) {
+        // 材料槽只接受这几种材料，混入其他物品则无法锻造
+        if (sand + shards + timeShards + dayCores != total) {
             return ItemStack.EMPTY;
         }
 
@@ -92,6 +93,14 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
             return ItemStack.EMPTY;
         }
         // 品质提升：品质决定位格区间，破损 1–3 阶、普通 4–6 阶、高阶 7–9 阶
+        // 永昼时芯：中级及以上锻造台，破损 → 普通
+        if (forgeLevel >= 2 && quality == 0 && sand == 0 && shards == 0 && timeShards == 0 && dayCores >= 1) {
+            ItemStack result = base.copy();
+            result.setCount(1);
+            result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
+            result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, TimeRewindManager.minTierForQuality(1));
+            return result;
+        }
         if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
             ItemStack result = base.copy();
             result.setCount(1);
@@ -134,6 +143,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         int sand = count(materials, ExampleMod.TIME_SAND.get());
         int shards = count(materials, ExampleMod.ARTIFACT_SHARD.get());
         int timeShards = count(materials, ExampleMod.TIME_SHARD.get());
+        int dayCores = count(materials, ExampleMod.ETERNAL_DAY_CORE.get());
 
         if (base.is(ExampleMod.EMPTY_HOURGLASS.get())) {
             if (sand >= 1 && shards >= 1 && timeShards == 0) {
@@ -145,7 +155,11 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
             int quality = TimeRewindManager.getQuality(base);
             int forgeLevel = getForgeLevel();
             if (quality < forgeLevel) {
-                if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
+                if (forgeLevel >= 2 && quality == 0 && sand == 0 && shards == 0 && timeShards == 0
+                        && dayCores >= 1) {
+                    base.shrink(1);
+                    consume(materials, ExampleMod.ETERNAL_DAY_CORE.get(), 1);
+                } else if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
                     base.shrink(1);
                     consume(materials, ExampleMod.ARTIFACT_SHARD.get(), 4);
                 } else if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
@@ -305,7 +319,7 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         }
         if (slot >= MATERIAL_SLOT_START && slot < MATERIAL_SLOT_START + MATERIAL_SLOT_COUNT) {
             return stack.is(ExampleMod.TIME_SAND.get()) || stack.is(ExampleMod.TIME_SHARD.get())
-                    || stack.is(ExampleMod.ARTIFACT_SHARD.get());
+                    || stack.is(ExampleMod.ARTIFACT_SHARD.get()) || stack.is(ExampleMod.ETERNAL_DAY_CORE.get());
         }
         return false;
     }
