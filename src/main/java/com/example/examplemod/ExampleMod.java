@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.example.examplemod.block.ArtifactForgeBlock;
 import com.example.examplemod.block.ArtifactForgeBlockEntity;
 import com.example.examplemod.client.ArtifactForgeScreen;
+import com.example.examplemod.event.TimeSandDropHandler;
 import com.example.examplemod.item.MaterialItem;
 import com.example.examplemod.item.TimeRewindItem;
 import com.example.examplemod.menu.ArtifactForgeMenu;
@@ -149,6 +150,8 @@ public class ExampleMod
         MinecraftForge.EVENT_BUS.register(this);
         // Register the time rewind recorder (server tick / logout / server stop)
         MinecraftForge.EVENT_BUS.register(TimeRewindManager.EventHandlers.class);
+        // 挖沙子额外掉落时之沙
+        MinecraftForge.EVENT_BUS.register(TimeSandDropHandler.class);
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
