@@ -78,7 +78,7 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
 
         drawStepper(graphics, mouseX, mouseY, TIER_ROW_Y,
                 Component.translatable("gui.examplemod.forge.auto.tier").getString(),
-                targetTier, targetTier > menu.getArtifactTier(), targetTier < TimeRewindManager.MAX_TIER);
+                targetTier, targetTier > menu.getArtifactTier(), targetTier < maxTier());
         drawStepper(graphics, mouseX, mouseY, LEVEL_ROW_Y,
                 Component.translatable("gui.examplemod.forge.auto.level").getString(),
                 targetLevel, targetLevel > menu.getArtifactLevel(), targetLevel < maxLevel());
@@ -137,6 +137,12 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
                 enough ? 0xFF9FE0A0 : 0xFFE08A8A, false);
     }
 
+    /** 当前品质允许的最高位格：破损 3 阶、普通 6 阶、高阶 9 阶。 */
+    private int maxTier() {
+        return Math.max(menu.getArtifactTier(),
+                TimeRewindManager.maxTierForQuality(menu.getArtifactQuality()));
+    }
+
     /** 目标级数上限：该阶位允许的最大强化级数。 */
     private int maxLevel() {
         return TimeRewindManager.maxUpgrades(targetTier) + 1;
@@ -192,7 +198,7 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
             targetTier = tier;
             targetLevel = level;
         }
-        targetTier = Mth.clamp(targetTier, tier, TimeRewindManager.MAX_TIER);
+        targetTier = Mth.clamp(targetTier, tier, maxTier());
         targetLevel = Mth.clamp(targetLevel, minLevel(), maxLevel());
     }
 
@@ -205,7 +211,7 @@ public class ArtifactForgeScreen extends AbstractContainerScreen<ArtifactForgeMe
                 return true;
             }
             if (inside(mouseX, mouseY, STEP_PLUS_X, TIER_ROW_Y, 12, 12)) {
-                targetTier = Math.min(TimeRewindManager.MAX_TIER, targetTier + 1);
+                targetTier = Math.min(maxTier(), targetTier + 1);
                 return true;
             }
             if (inside(mouseX, mouseY, STEP_MINUS_X, LEVEL_ROW_Y, 12, 12)) {

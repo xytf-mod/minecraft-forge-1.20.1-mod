@@ -91,17 +91,19 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         if (quality >= forgeLevel) {
             return ItemStack.EMPTY;
         }
-        // 品质提升
+        // 品质提升：品质决定位格区间，破损 1–3 阶、普通 4–6 阶、高阶 7–9 阶
         if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
+            result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, TimeRewindManager.minTierForQuality(1));
             return result;
         }
         if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 2);
+            result.getOrCreateTag().putInt(TimeRewindManager.TIER_TAG, TimeRewindManager.minTierForQuality(2));
             return result;
         }
         int tier = TimeRewindManager.getTier(base);
@@ -113,7 +115,8 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
                     TimeRewindManager.getUpgrades(base) + 1);
             return result;
         }
-        if (timeShards >= tier && sand == 0 && shards == 0 && tier < TimeRewindManager.MAX_TIER
+        if (timeShards >= tier && sand == 0 && shards == 0
+                && tier < TimeRewindManager.maxTierForQuality(quality)
                 && TimeRewindManager.getUpgrades(base) >= TimeRewindManager.maxUpgrades(tier)) {
             ItemStack result = base.copy();
             result.setCount(1);
@@ -152,6 +155,8 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
                     base.shrink(1);
                     consume(materials, ExampleMod.TIME_SAND.get(), 8);
                 } else if (timeShards >= TimeRewindManager.getTier(base) && sand == 0 && shards == 0
+                        && TimeRewindManager.getTier(base) < TimeRewindManager
+                                .maxTierForQuality(TimeRewindManager.getQuality(base))
                         && TimeRewindManager.getUpgrades(base) >= TimeRewindManager
                                 .maxUpgrades(TimeRewindManager.getTier(base))) {
                     int tier = TimeRewindManager.getTier(base);
@@ -177,7 +182,9 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         }
         int tier = TimeRewindManager.getTier(base);
         int level = TimeRewindManager.getUpgrades(base) + 1;
-        int newTier = Mth.clamp(targetTier, tier, TimeRewindManager.MAX_TIER);
+        int maxTier = Math.max(tier,
+                TimeRewindManager.maxTierForQuality(TimeRewindManager.getQuality(base)));
+        int newTier = Mth.clamp(targetTier, tier, maxTier);
         // 升阶前必须先把当前阶位强化到满级，跨阶升级时自动把目标级数抬到所需下限
         int minLevel = newTier > tier
                 ? Math.max(level, TimeRewindManager.maxUpgrades(newTier - 1) + 1)

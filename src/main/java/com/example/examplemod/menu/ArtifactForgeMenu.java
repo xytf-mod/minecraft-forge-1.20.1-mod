@@ -81,6 +81,11 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         return TimeRewindManager.getTier(forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT));
     }
 
+    /** 左侧神器的品质（0 破损 / 1 普通 / 2 高阶）。 */
+    public int getArtifactQuality() {
+        return TimeRewindManager.getQuality(forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT));
+    }
+
     /** 左侧神器的当前级数（1 + 时之沙强化次数）。 */
     public int getArtifactLevel() {
         return TimeRewindManager.getUpgrades(forge.getItem(ArtifactForgeBlockEntity.ARTIFACT_SLOT)) + 1;
@@ -119,7 +124,10 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         }
         if (timeShards > 0) {
             int tier = TimeRewindManager.getTier(base);
-            if (tier >= TimeRewindManager.MAX_TIER) {
+            if (tier >= TimeRewindManager.maxTierForQuality(quality)) {
+                if (quality < 2) {
+                    return Component.translatable("gui.examplemod.forge.need_quality").withStyle(ChatFormatting.GRAY);
+                }
                 return Component.translatable("gui.examplemod.forge.tier_max").withStyle(ChatFormatting.GRAY);
             }
             if (TimeRewindManager.getUpgrades(base) < TimeRewindManager.maxUpgrades(tier)) {
