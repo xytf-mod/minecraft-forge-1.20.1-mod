@@ -154,9 +154,9 @@ public final class TimeRewindManager {
         return getStored(stack) / 20;
     }
 
-    /** 冷却 tick：基础冷却 − 0.1 秒 × 升级次数。 */
+    /** 冷却 tick：基础冷却 − 0.1 秒 × 升级次数 − 10 秒 × 品质等级。 */
     public static int cooldownTicks(ItemStack stack) {
-        return Math.max(0, Config.cooldownSeconds * 20 - getUpgrades(stack) * 2);
+        return Math.max(0, Config.cooldownSeconds * 20 - getUpgrades(stack) * 2 - getQuality(stack) * 200);
     }
 
     public static void handleServerTick(MinecraftServer server) {
