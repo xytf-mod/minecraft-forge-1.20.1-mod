@@ -92,21 +92,24 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
         if (quality >= forgeLevel) {
             return ItemStack.EMPTY;
         }
-        // 品质提升只改变品质与可升阶上限，位格保持不变
+        // 品质提升只改变品质与可升阶上限，位格保持不变；需先达到当前品质的最高阶与最高级
         // 永昼时芯：中级及以上锻造台，破损 → 普通
-        if (forgeLevel >= 2 && quality == 0 && sand == 0 && shards == 0 && timeShards == 0 && dayCores >= 1) {
+        if (forgeLevel >= 2 && quality == 0 && sand == 0 && shards == 0 && timeShards == 0 && dayCores >= 1
+                && TimeRewindManager.atQualityCap(base)) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
             return result;
         }
-        if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
+        if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4
+                && TimeRewindManager.atQualityCap(base)) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 1);
             return result;
         }
-        if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
+        if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8
+                && TimeRewindManager.atQualityCap(base)) {
             ItemStack result = base.copy();
             result.setCount(1);
             result.getOrCreateTag().putInt(TimeRewindManager.QUALITY_TAG, 2);
@@ -153,13 +156,15 @@ public class ArtifactForgeBlockEntity extends BlockEntity implements Container, 
             int forgeLevel = getForgeLevel();
             if (quality < forgeLevel) {
                 if (forgeLevel >= 2 && quality == 0 && sand == 0 && shards == 0 && timeShards == 0
-                        && dayCores >= 1) {
+                        && dayCores >= 1 && TimeRewindManager.atQualityCap(base)) {
                     base.shrink(1);
                     consume(materials, ExampleMod.ETERNAL_DAY_CORE.get(), 1);
-                } else if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4) {
+                } else if (forgeLevel == 2 && quality == 0 && sand == 0 && timeShards == 0 && shards >= 4
+                        && TimeRewindManager.atQualityCap(base)) {
                     base.shrink(1);
                     consume(materials, ExampleMod.ARTIFACT_SHARD.get(), 4);
-                } else if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8) {
+                } else if (forgeLevel == 3 && quality == 1 && sand == 0 && timeShards == 0 && shards >= 8
+                        && TimeRewindManager.atQualityCap(base)) {
                     base.shrink(1);
                     consume(materials, ExampleMod.ARTIFACT_SHARD.get(), 8);
                 } else if (sand >= 8 && shards == 0 && timeShards == 0) {

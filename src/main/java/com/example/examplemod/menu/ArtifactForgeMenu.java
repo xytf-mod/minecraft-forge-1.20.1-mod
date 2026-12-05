@@ -126,9 +126,13 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
         }
         if (dayCores > 0) {
             if (quality == 0) {
-                return level >= 2
-                        ? Component.translatable("gui.examplemod.forge.need_day_core").withStyle(ChatFormatting.GRAY)
-                        : Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
+                if (level < 2) {
+                    return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
+                }
+                if (!TimeRewindManager.atQualityCap(base)) {
+                    return Component.translatable("gui.examplemod.forge.need_quality_cap").withStyle(ChatFormatting.GRAY);
+                }
+                return Component.translatable("gui.examplemod.forge.need_day_core").withStyle(ChatFormatting.GRAY);
             }
             return Component.translatable("gui.examplemod.forge.invalid").withStyle(ChatFormatting.RED);
         }
@@ -146,11 +150,12 @@ public class ArtifactForgeMenu extends AbstractContainerMenu {
             return Component.translatable("gui.examplemod.forge.need_shard", tier).withStyle(ChatFormatting.GRAY);
         }
         if (shards > 0) {
-            if (level == 2 && quality == 0) {
-                return Component.translatable("gui.examplemod.forge.need_quality_shard", 4).withStyle(ChatFormatting.GRAY);
-            }
-            if (level == 3 && quality == 1) {
-                return Component.translatable("gui.examplemod.forge.need_quality_shard", 8).withStyle(ChatFormatting.GRAY);
+            if ((level == 2 && quality == 0) || (level == 3 && quality == 1)) {
+                if (!TimeRewindManager.atQualityCap(base)) {
+                    return Component.translatable("gui.examplemod.forge.need_quality_cap").withStyle(ChatFormatting.GRAY);
+                }
+                return Component.translatable("gui.examplemod.forge.need_quality_shard", level == 2 ? 4 : 8)
+                        .withStyle(ChatFormatting.GRAY);
             }
             return Component.translatable("gui.examplemod.forge.level").withStyle(ChatFormatting.RED);
         }

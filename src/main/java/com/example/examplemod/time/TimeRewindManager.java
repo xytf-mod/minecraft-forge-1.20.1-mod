@@ -106,6 +106,12 @@ public final class TimeRewindManager {
         };
     }
 
+    /** 是否已达当前品质允许的最高阶与最高级（升品前置条件）。 */
+    public static boolean atQualityCap(ItemStack stack) {
+        int tier = getTier(stack);
+        return tier >= maxTierForQuality(getQuality(stack)) && getUpgrades(stack) >= maxUpgrades(tier);
+    }
+
     /** 时之沙升级次数（受位格上限约束）。 */
     public static int getUpgrades(ItemStack stack) {
         CompoundTag tag = stack.getTag();
