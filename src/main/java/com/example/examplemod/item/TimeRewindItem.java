@@ -76,7 +76,7 @@ public class TimeRewindItem extends Item {
             };
             serverPlayer.displayClientMessage(
                     Component.translatable(messageKey).withStyle(ChatFormatting.RED),
-                    true);
+                    false);
         }
         return InteractionResultHolder.fail(stack);
     }

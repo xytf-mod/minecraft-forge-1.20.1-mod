@@ -2,6 +2,7 @@ package com.example.examplemod.time;
 
 import com.example.examplemod.Config;
 import com.example.examplemod.ExampleMod;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,10 +46,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+
 /**
  * 记录持有“时间回溯”道具的玩家周围状态，并在使用时还原到 5 秒前。
  */
 public final class TimeRewindManager {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     /** 每 5 tick（0.25 秒）采样一次。 */
     public static final int RECORD_INTERVAL_TICKS = 5;
@@ -303,6 +308,8 @@ public final class TimeRewindManager {
 
     public static Result rewind(ServerPlayer player, ItemStack stack) {
         if (getStored(stack) < minimumTicks(stack)) {
+            LOGGER.info("Rewind blocked: not charged (stored={}, need={})",
+                    getStored(stack), minimumTicks(stack));
             return Result.NOT_CHARGED;
         }
         Deque<Snapshot> history = HISTORIES.get(player.getUUID());
@@ -310,6 +317,8 @@ public final class TimeRewindManager {
         int depthSeconds = rewindSeconds(stack);
         int needed = depthSeconds * 20 / RECORD_INTERVAL_TICKS + 1;
         if (history == null || history.size() < needed) {
+            LOGGER.info("Rewind blocked: history too short (size={}, need={})",
+                    history == null ? 0 : history.size(), needed);
             return Result.NO_HISTORY;
         }
         Snapshot snapshot = snapshotAgo(history, needed);
@@ -317,18 +326,25 @@ public final class TimeRewindManager {
             return Result.NO_HISTORY;
         }
         ServerLevel currentLevel = player.serverLevel();
-        ServerLevel targetLevel = currentLevel;
         if (!snapshot.dimension().equals(currentLevel.dimension())) {
             // 只有普通及以上品质才具备跨维度回溯能力
             if (getQuality(stack) < 1) {
+                LOGGER.info("Rewind blocked: broken hourglass cannot cross dimension (target={}, current={})",
+                        snapshot.dimension().location(), currentLevel.dimension().location());
                 return Result.WRONG_DIMENSION;
             }
-            targetLevel = player.server.getLevel(snapshot.dimension());
-            if (targetLevel == null) {
-                return Result.NO_HISTORY;
+            // 优先取最近一次切换维度前的快照，稳定回到切换前的位置
+            Snapshot previous = lastSnapshotOutside(history, currentLevel.dimension());
+            if (previous != null) {
+                snapshot = previous;
             }
+            LOGGER.info("Cross-dimension rewind: {} -> {}", currentLevel.dimension().location(),
+                    snapshot.dimension().location());
         }
-
+        ServerLevel targetLevel = player.server.getLevel(snapshot.dimension());
+        if (targetLevel == null) {
+            return Result.NO_HISTORY;
+        }
         restoreBlocks(targetLevel, snapshot);
         restoreBlockEntities(targetLevel, snapshot);
         restoreEntities(targetLevel, snapshot);
@@ -352,6 +368,18 @@ public final class TimeRewindManager {
             result = iterator.next();
         }
         return result;
+    }
+
+    /** 取最近一份不在当前维度的快照，即切换维度前的位置。 */
+    private static Snapshot lastSnapshotOutside(Deque<Snapshot> history, ResourceKey<Level> dimension) {
+        Iterator<Snapshot> iterator = history.descendingIterator();
+        while (iterator.hasNext()) {
+            Snapshot snapshot = iterator.next();
+            if (!snapshot.dimension().equals(dimension)) {
+                return snapshot;
+            }
+        }
+        return null;
     }
 
     private static void restoreBlocks(ServerLevel level, Snapshot snapshot) {
