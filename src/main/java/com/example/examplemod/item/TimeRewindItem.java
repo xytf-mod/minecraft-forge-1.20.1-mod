@@ -6,11 +6,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
@@ -72,19 +74,7 @@ public class TimeRewindItem extends Item {
         if (player instanceof ServerPlayer serverPlayer) {
             // 潜行右键：切换模式（普通及以上品质）
             if (player.isShiftKeyDown()) {
-                if (TimeRewindManager.getQuality(stack) < 1) {
-                    serverPlayer.displayClientMessage(
-                            Component.translatable("item.examplemod.time_rewind.mode.locked")
-                                    .withStyle(ChatFormatting.RED), true);
-                } else {
-                    int mode = TimeRewindManager.getMode(stack) == TimeRewindManager.MODE_TIME
-                            ? TimeRewindManager.MODE_STATE
-                            : TimeRewindManager.MODE_TIME;
-                    TimeRewindManager.setMode(stack, mode);
-                    serverPlayer.displayClientMessage(
-                            Component.translatable("item.examplemod.time_rewind.mode.switched",
-                                    Component.translatable(modeKey(mode))).withStyle(ChatFormatting.AQUA), true);
-                }
+                toggleMode(player, stack);
                 return InteractionResultHolder.success(stack);
             }
             TimeRewindManager.Result result = TimeRewindManager.rewind(serverPlayer, stack);
@@ -102,6 +92,38 @@ public class TimeRewindItem extends Item {
                     false);
         }
         return InteractionResultHolder.fail(stack);
+    }
+
+    /** 潜行右键方块时同样切换模式（右键空气由 use 处理）。 */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player != null && player.isShiftKeyDown()) {
+            if (!context.getLevel().isClientSide) {
+                toggleMode(player, context.getItemInHand());
+            }
+            return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        }
+        return InteractionResult.PASS;
+    }
+
+    private static void toggleMode(Player player, ItemStack stack) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        if (TimeRewindManager.getQuality(stack) < 1) {
+            serverPlayer.displayClientMessage(
+                    Component.translatable("item.examplemod.time_rewind.mode.locked")
+                            .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        int mode = TimeRewindManager.getMode(stack) == TimeRewindManager.MODE_TIME
+                ? TimeRewindManager.MODE_STATE
+                : TimeRewindManager.MODE_TIME;
+        TimeRewindManager.setMode(stack, mode);
+        serverPlayer.displayClientMessage(
+                Component.translatable("item.examplemod.time_rewind.mode.switched",
+                        Component.translatable(modeKey(mode))).withStyle(ChatFormatting.AQUA), true);
     }
 
     @Override
