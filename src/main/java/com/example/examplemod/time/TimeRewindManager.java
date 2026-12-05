@@ -327,16 +327,11 @@ public final class TimeRewindManager {
         }
         ServerLevel currentLevel = player.serverLevel();
         if (!snapshot.dimension().equals(currentLevel.dimension())) {
-            // 只有普通及以上品质才具备跨维度回溯能力
+            // 只有普通及以上品质才具备跨维度回溯能力；回溯深度仍是储存的秒数
             if (getQuality(stack) < 1) {
                 LOGGER.info("Rewind blocked: broken hourglass cannot cross dimension (target={}, current={})",
                         snapshot.dimension().location(), currentLevel.dimension().location());
                 return Result.WRONG_DIMENSION;
-            }
-            // 优先取最近一次切换维度前的快照，稳定回到切换前的位置
-            Snapshot previous = lastSnapshotOutside(history, currentLevel.dimension());
-            if (previous != null) {
-                snapshot = previous;
             }
             LOGGER.info("Cross-dimension rewind: {} -> {}", currentLevel.dimension().location(),
                     snapshot.dimension().location());
@@ -368,18 +363,6 @@ public final class TimeRewindManager {
             result = iterator.next();
         }
         return result;
-    }
-
-    /** 取最近一份不在当前维度的快照，即切换维度前的位置。 */
-    private static Snapshot lastSnapshotOutside(Deque<Snapshot> history, ResourceKey<Level> dimension) {
-        Iterator<Snapshot> iterator = history.descendingIterator();
-        while (iterator.hasNext()) {
-            Snapshot snapshot = iterator.next();
-            if (!snapshot.dimension().equals(dimension)) {
-                return snapshot;
-            }
-        }
-        return null;
     }
 
     private static void restoreBlocks(ServerLevel level, Snapshot snapshot) {
